@@ -157,6 +157,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--lime); outline-
 .diamond { flex: 0 0 auto; display: inline-block; width: 10px; height: 10px; background: var(--accent); clip-path: var(--step); }
 .map-state { margin-left: auto; color: var(--accent); font: 700 14px/1 Inter,sans-serif; }
 .camera-toggle { min-height: 35px; background: var(--ink); border-top: 2px solid #4f5166; color: var(--lime); font: 600 15px/1.1 var(--pixel); }
+.score-link { color: var(--paper); text-decoration: none; }
 
 #world-signs { pointer-events: none; }
 .world-sign {

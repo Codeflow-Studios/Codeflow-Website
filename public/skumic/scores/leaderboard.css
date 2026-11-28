@@ -1,0 +1,29 @@
+@font-face { font-family: 'Pixelify Sans'; src: url('/festival/fonts/PixelifySans.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Inter; src: url('/skumic/assets/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+:root {
+  color-scheme: dark; color: #fff4d8; background: #151122;
+  font: 500 16px/1.45 Inter, system-ui, sans-serif; --accent: #d9f281;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(880px, 100% - 34px); margin: 0 auto; padding: 24px 0 50px; }
+header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding-bottom: 10px; }
+a { color: inherit; }
+.brand { color: var(--accent); font: 700 18px/1 'Pixelify Sans', monospace; text-decoration: none; letter-spacing: .07em; }
+.play { font-weight: 750; text-underline-offset: 4px; }
+h1, h2 { margin: 0; font-family: 'Pixelify Sans', monospace; }
+h1 { font-size: clamp(50px, 10vw, 91px); line-height: 1; margin-top: 24px; text-shadow: 3px 4px #572d55; }
+h2 { font-size: clamp(23px, 6vw, 36px); line-height: 1.1; color: var(--accent); }
+.intro { margin: 12px 0 25px; color: #e3d8ea; }
+nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+nav button { font: 700 clamp(15px, 3vw, 20px)/1 'Pixelify Sans', monospace; min-height: 45px; padding: 8px; border: 1px solid #655c71; color: #fff4d8; background: #262037; cursor: pointer; }
+nav button[aria-pressed="true"] { color: #151122; background: var(--accent); border-color: var(--accent); }
+button:focus-visible, a:focus-visible { outline: 2px solid #fff4d8; outline-offset: 2px; }
+.board { background: #201a2f; padding: clamp(14px, 3vw, 26px); border: 2px solid #6a5f7a; box-shadow: 5px 5px #090713; }
+table { width: 100%; border-collapse: collapse; margin-top: 16px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 7px; border-bottom: 1px solid #4e445e; text-align: left; }
+th:last-child, td:last-child { text-align: right; }
+th { color: #d9cee2; font-size: 14px; }
+tbody tr:first-child > :first-child, tbody tr:first-child td:last-child { color: var(--accent); font-weight: 800; }
+.footnote { color: #ccc3d7; font-size: 13px; margin-top: 16px; }
+@media (max-width: 580px) { nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } th, td { padding-inline: 4px; } }

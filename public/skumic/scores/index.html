@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="nl-BE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151122">
+  <title>Ranglijsten · Skumic</title>
+  <meta name="description" content="Bekijk de topscores van Crowd Surfing, Stage Fighters, Rave Rush en Dixie Dash.">
+  <link rel="stylesheet" href="leaderboard.css?v=arcade1">
+  <script defer src="client.js?v=arcade1"></script>
+  <script defer src="leaderboard.js?v=arcade1"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="brand" href="/skumic/">SKUMIC</a>
+      <a class="play" href="/festival/">Speel op het festival ↗</a>
+    </header>
+    <h1>Ranglijsten</h1>
+    <p class="intro">Speel voor een plek in de top. Voor topspelers zijn er prijzen te winnen.</p>
+    <nav aria-label="Kies een game">
+      <button type="button" data-game="crowd" aria-pressed="true">Crowd Surfing</button>
+      <button type="button" data-game="fighters" aria-pressed="false">Stage Fighters</button>
+      <button type="button" data-game="rave" aria-pressed="false">Rave Rush</button>
+      <button type="button" data-game="dixie" aria-pressed="false">Dixie Dash</button>
+    </nav>
+    <section class="board" aria-labelledby="game-name">
+      <h2 id="game-name">Crowd Surfing</h2>
+      <p id="status" role="status">Scores laden…</p>
+      <table hidden>
+        <thead><tr><th scope="col">Plek</th><th scope="col">Speler</th><th scope="col" id="score-unit">Punten</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <p class="footnote">De ranglijst is voorlopig. Scores worden gecontroleerd voordat prijzen worden toegekend.</p>
+  </main>
+</body>
+</html>

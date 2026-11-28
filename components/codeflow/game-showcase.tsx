@@ -52,7 +52,7 @@ export default function GameShowcase({ lang }: { lang: Language }) {
           <h3>Stage Fighters</h3>
           <p>{en ? 'Matar and Gauthier enter the arena in a Unity / C# fighting game with Skumic artwork and a 32-bit pixel style. Play against the CPU, train your moves or challenge a friend on one keyboard.' : 'Matar en Gauthier in een Unity / C#-vechtgame met Skumic-artwork en een 32-bit pixelstijl. Speel tegen de computer, oefen je moves of daag een vriend uit op één toetsenbord.'}</p>
           <div className="game-card-tags"><span>{en ? 'Browser game' : 'Browsergame'}</span><span>VS CPU / {en ? 'Local versus' : 'Lokale versus'}</span><span>{en ? 'Keyboard' : 'Toetsenbord'}</span></div>
-          <a className="button game-launch" href="https://skumic-meppn-production.up.railway.app/" target="_blank" rel="noopener noreferrer">{en ? 'Play Stage Fighters' : 'Speel Stage Fighters'}<ArrowUpRight size={18} /></a>
+          <a className="button game-launch" href="https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/" target="_blank" rel="noopener noreferrer">{en ? 'Play Stage Fighters' : 'Speel Stage Fighters'}<ArrowUpRight size={18} /></a>
         </div>
       </article>
       <article className="game-card bluvn-card">

@@ -1,9 +1,11 @@
 import { createServer, request as httpRequest } from 'node:http';
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { css, dashboard, loginPage, page } from './admin-content.mjs';
+import { css, dashboard, escapeHtml, loginPage, page } from './admin-content.mjs';
 import { createFinanceProxy, isFinancePath } from './admin-finance-proxy.mjs';
 import { createErpProxy, isErpPath } from './admin-erp-proxy.mjs';
+import { arcadeGames, createArcadeScores, isArcadeScoresPath } from './arcade-scores.mjs';
+import { isRankedFightersPath, serveRankedFighters } from './arcade-fighters.mjs';
 
 const derive = promisify(scrypt);
 const cookieName = '__Host-codeflow_admin';
@@ -45,6 +47,7 @@ export function createAdminServer({ upstreamPort, env = process.env, now = Date.
   const revision = /^[a-f0-9]{40}$/.test(env.RAILWAY_GIT_COMMIT_SHA || '') ? env.RAILWAY_GIT_COMMIT_SHA : 'local';
   const finance = createFinanceProxy({ env, sessions, now });
   const erp = createErpProxy({ env, sessions, now });
+  const arcade = createArcadeScores({ env, now });
   const revoke = id => { finance.revoke(id); sessions.delete(id); };
   const sign = value => createHmac('sha256', env.ADMIN_SESSION_SECRET).update(value).digest('hex');
   const csrfToken = () => { const value = `${now() + windowMs}.${randomBytes(24).toString('hex')}`; return `${value}.${sign(value)}`; };
@@ -57,6 +60,8 @@ export function createAdminServer({ upstreamPort, env = process.env, now = Date.
   const server = createServer(async (req, res) => {
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/\\/g, '/'); } catch { res.writeHead(400).end(); return; }
+    if (isArcadeScoresPath(pathname)) { await arcade.serve(req, res, pathname); return; }
+    if (isRankedFightersPath(pathname)) { serveRankedFighters(req, res, pathname); return; }
     if (pathname !== '/admin' && !pathname.startsWith('/admin/')) {
       const proxy = httpRequest({ hostname: '127.0.0.1', port: upstreamPort, path: req.url, method: req.method, headers: req.headers }, result => {
         res.writeHead(result.statusCode || 502, result.headers); result.pipe(res);
@@ -92,6 +97,22 @@ export function createAdminServer({ upstreamPort, env = process.env, now = Date.
     if (['GET','HEAD'].includes(req.method)) {
       if (pathname === '/admin/login') { if (session) redirect('/admin'); else showLogin(); return; }
       if (!session) { redirect('/admin/login'); return; }
+      if (pathname === '/admin/skumic-scores' || pathname === '/admin/skumic-scores/') {
+        try {
+          const sections = Object.entries(arcadeGames).map(([game, { title, unit }]) => {
+            const rows = arcade.privateTop(game);
+            const list = rows.map((row, index) => `<li><strong>${index + 1}. ${escapeHtml(row.alias)}</strong>
+              · ${row.score.toLocaleString('nl-BE')} ${unit}<br>${escapeHtml(row.email)}</li>`).join('');
+            return `<section><h2>${title}</h2>${rows.length ? `<ul>${list}</ul>` : '<p>Er zijn nog geen scores.</p>'}</section>`;
+          }).join('');
+          send(200, page(`<main><a href="/admin">← Terug naar admin</a><h1>Skumic-ranglijsten</h1>
+            <p>De eerste 100 spelers per game. Controleer de score en het e-mailadres voordat je een prijs toekent.</p>
+            <div class="grid">${sections}</div></main>`));
+        } catch {
+          send(503, page('<main><h1>Ranglijsten tijdelijk onbereikbaar</h1><a href="/admin">Terug naar admin</a></main>'));
+        }
+        return;
+      }
       if (pathname === '/admin' || pathname === '/admin/') send(200, dashboard(session.csrf));
       else send(404, 'Niet gevonden.');
       return;
@@ -126,5 +147,6 @@ export function createAdminServer({ upstreamPort, env = process.env, now = Date.
   });
   server.on('upgrade', finance.upgrade);
   server.on('close', finance.close);
+  server.on('close', arcade.close);
   return server;
 }

@@ -213,17 +213,30 @@ for (const venue of venues) {
 }
 refreshStops();
 
-function enterGame() {
-  if (!nearby || gameDialog.open || artistDialog.open) return;
+let enteringGame = false;
+async function enterGame() {
+  if (enteringGame || !nearby || gameDialog.open || artistDialog.open) return;
   const game = nearby;
   rig?.releaseLook();
+  clearInput();
+  enteringGame = true;
+  try {
+    if (!await window.SkumicScores.identify()) return;
+  } finally {
+    enteringGame = false;
+  }
+  if (gameDialog.open || artistDialog.open) return;
   $('game-title').textContent = game.title;
   $('game-input-note').hidden = !game.keyboard;
   const frame = document.createElement('iframe');
   frame.title = game.title;
   frame.allow = 'autoplay; fullscreen; gamepad';
   frame.allowFullscreen = true;
-  frame.src = openSeparately.href = game.url;
+  const gameUrl = new URL(game.url, location.href);
+  openSeparately.href = gameUrl.href;
+  gameUrl.searchParams.set('skumicSession', '1');
+  frame.src = gameUrl.href;
+  frame.dataset.skumicScores = '';
   gameDialog.showModal();
   gameView.append(frame);
   visited.add(game.id);
@@ -375,7 +388,7 @@ function releasePaintPointer(event) {
 window.addEventListener('pointerup', releasePaintPointer);
 window.addEventListener('pointercancel', releasePaintPointer);
 window.addEventListener('keydown', event => {
-  if (gameDialog.open || artistDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (enteringGame || gameDialog.open || artistDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
   if (event.code === 'Space' || key === ' ') {
     if (event.target?.closest?.('button,a,input,textarea,select,[contenteditable=true]')) return;
@@ -530,7 +543,7 @@ async function start() {
     lastFrame = now;
     if (!gameDialog.open) {
       const steps = Math.max(1, Math.ceil(elapsed / .045));
-      if (!artistDialog.open) {
+      if (!artistDialog.open && !enteringGame) {
         for (let step = 0; step < steps; step++) {
           const dt = elapsed / steps;
           advanceJump(dt);

@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createAdminServer, hashPassword } from './admin-server.mjs';
+
+test('arcade scores stay private and persist across server restarts', async t => {
+  const dbDir = mkdtempSync(join(tmpdir(), 'skumic-scores-test-'));
+  const origin = 'https://codeflowstudios.be';
+  const admin = 'https://admin.example.test';
+  const password = 'local-test-password';
+  const env = { SKUMIC_SCORE_DB_DIR: dbDir, ADMIN_ORIGIN: admin, ADMIN_USERNAME: 'admin',
+    ADMIN_PASSWORD_HASH: await hashPassword(password), ADMIN_SESSION_SECRET: 'x'.repeat(32) };
+  let time = Date.now();
+  let server;
+  let root;
+  async function startServer() {
+    server = createAdminServer({ upstreamPort: 1, env, now: () => time });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    root = 'http://127.0.0.1:' + server.address().port;
+  }
+  const stop = () => new Promise(resolve => server.close(resolve));
+  await startServer();
+  t.after(async () => { if (server.listening) await stop(); });
+  async function api(path, data, token, from = origin) {
+    const headers = { Origin: from };
+    if (data) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const response = await fetch(root + '/api/skumic-scores/' + path, {
+      method: data ? 'POST' : 'GET', headers, body: data ? JSON.stringify(data) : undefined
+    });
+    return { status: response.status, cors: response.headers.get('access-control-allow-origin'), data: await response.json() };
+  }
+  assert.equal((await api('health')).status, 200);
+  assert.equal((await api('register', {email:'abc'})).status, 422);
+  assert.equal((await api('register', {email:'scoring-fixture@example.test'}, null, 'https://unrelated.test')).status, 403);
+  const registered = await api('register', {email:'  Score-One@Example.test '});
+  const { token, alias } = registered.data;
+  assert.equal(registered.status, 201);
+  assert.equal(registered.cors, origin);
+  assert.equal(Object.hasOwn(registered.data, 'email'), false);
+  const same = (await api('register', {email:'score-one@example.test'})).data;
+  assert.equal(same.alias, alias);
+  assert.notEqual(same.token, token);
+  const another = (await api('register', {email:'score-two@example.test'})).data;
+  assert.equal((await api('run', {game:'crowd'})).status, 401);
+  async function run(game, token, score) {
+    const ticket = await api('run', {game}, token);
+    assert.equal(ticket.status, 201);
+    time += 5000;
+    const done = await api('finish', {run:ticket.data.run, score}, token);
+    assert.equal(done.status, 200);
+    return { ticket: ticket.data.run, ...done.data };
+  }
+  assert.equal((await run('crowd', token, 160)).best, 160);
+  assert.equal((await run('crowd', same.token, 90)).best, 160);
+  assert.equal((await run('crowd', another.token, 160)).rank, 2, 'first equal score wins tie');
+  assert.equal((await run('dixie', token, 270)).rank, 1);
+  assert.equal((await run('rave', token, 380)).rank, 1);
+  assert.equal((await run('fighters', token, 0)).rank, null);
+  const won = await run('fighters', token, 1);
+  assert.equal(won.best, 1);
+  assert.equal((await api('finish', {run:won.ticket,score:1}, token)).data.best, 1);
+  assert.equal((await api('finish', {run:won.ticket,score:0}, token)).status, 409);
+  assert.equal((await api('finish', {run:won.ticket,score:1}, another.token)).status, 404);
+  assert.equal((await run('fighters', token, 1)).best, 2);
+  await stop();
+  await startServer();
+  for(const [game, score] of [['crowd',160],['fighters',2],['dixie',270],['rave',380]]) {
+    const persisted = await api('leaderboard?game=' + game);
+    assert.deepEqual(persisted.data.leaders[0], {alias, score});
+    assert.ok(!JSON.stringify(persisted).includes('@'));
+  }
+  const adminRequest = (path, { method = 'GET', body, headers = {} } = {}) => new Promise((resolve, reject) => {
+    const req = request(root + path, { method, headers: { Host:'admin.example.test', ...headers } }, res => {
+      let text = '';
+      res.on('data', chunk => text += chunk);
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+  let response = await adminRequest('/admin/skumic-scores/');
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.location, '/admin/login');
+  response = await adminRequest('/admin/login');
+  const nonce = response.headers['set-cookie'][0].split(';')[0];
+  const csrf = /name="csrf" value="([^"]+)"/.exec(response.text)[1];
+  response = await adminRequest('/admin/login', { method:'POST',
+    headers:{Origin:admin, Cookie:nonce, 'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({username:'admin',password,csrf}).toString()
+  });
+  assert.equal(response.status, 303);
+  const cookie = response.headers['set-cookie'][0].split(';')[0];
+  response = await adminRequest('/admin/skumic-scores/', { headers:{Cookie:cookie} });
+  assert.equal(response.status, 200);
+  assert.match(response.headers['cache-control'], /private/);
+  const report = response.text;
+  assert.match(report, /score-one@example\.test/);
+  assert.match(report, /score-two@example\.test/);
+});

@@ -11,6 +11,7 @@ const $=id=>document.getElementById(id),canvas=$('game'),renderer=new Renderer(c
 let profile=readProfile(null),storageOK=true;
 try{profile=readProfile(JSON.parse(localStorage.getItem(SAVE)||'null'))}catch{storageOK=false}
 let run=null,mode='home',keyHeld=false,pointerHeld=false,settled=true;
+let scoreTicket=null,starting=false;
 let activeArtist=profile.artist,last=performance.now(),accumulator=0,lastUi=0,toastUntil=0,returnFocus=null,crashStarted=0;
 
 const quests=[
@@ -57,8 +58,13 @@ function setMode(next){
   $('power-status').hidden=next!=='running';$('run-hint').hidden=next!=='running';$('arcade-hud').hidden=next==='home';$('live-goal').hidden=next!=='running';$('pulse-action').hidden=next==='home'||next==='over';$('pulse-action').disabled=next!=='running';
   keyHeld=pointerHeld=false;accumulator=0;last=performance.now();
 }
-function start(artistId){
-  if (mode !== 'home') return;
+async function start(artistId){
+  if (mode !== 'home' || starting) return;
+  sound.unlock();
+  starting=true;
+  try { scoreTicket=await window.SkumicScores.begin('rave'); }
+  finally { starting=false; }
+  if (!scoreTicket || mode !== 'home') return;
   if ($('modal').open) {
     returnFocus = canvas;
     $('modal').close();
@@ -70,6 +76,8 @@ function start(artistId){
 function finish(){
   if(settled||!run)return;
   settled=true;const previous=profile.best;
+  window.SkumicScores.finish(scoreTicket,run.score);
+  scoreTicket=null;
   profile.runs++;profile.bestScore=Math.max(profile.bestScore,Math.floor(run.score));profile.totalNotes+=run.notesCollected;profile.totalBreaks+=run.hazardsDestroyed;profile.totalDrops+=run.drops;profile.best=Math.max(profile.best,Math.floor(run.distance));profile.totalPowerups+=run.powerupsCollected;
   profile.totalDistance+=Math.floor(run.distance);profile.gatesBest=Math.max(profile.gatesBest,run.gatesDodged);
   profile.nearBest=Math.max(profile.nearBest,run.nearMisses);profile.airBest=Math.max(profile.airBest,run.airTime);
