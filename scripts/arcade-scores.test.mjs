@@ -73,6 +73,10 @@ test('arcade scores stay private and persist across server restarts', async t =>
     assert.deepEqual(persisted.data.leaders[0], {alias, score});
     assert.ok(!JSON.stringify(persisted).includes('@'));
   }
+  const longCrowdRun = await api('run', {game:'crowd'}, token);
+  time += 60_000;
+  const comboScore = await api('finish', {run:longCrowdRun.data.run, score:25_000}, token);
+  assert.deepEqual(comboScore.data, {best:25_000, rank:1});
   const adminRequest = (path, { method = 'GET', body, headers = {} } = {}) => new Promise((resolve, reject) => {
     const req = request(root + path, { method, headers: { Host:'admin.example.test', ...headers } }, res => {
       let text = '';

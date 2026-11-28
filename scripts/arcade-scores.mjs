@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 export const arcadeGames = {
-  crowd: { title: 'Crowd Surfing', unit: 'punten', maxPerSecond: 280, bonus: 2500 },
+  crowd: { title: 'Crowd Surfing', unit: 'punten', maxPerSecond: 3000, bonus: 10_000, growth: 0.1 },
   fighters: { title: 'Stage Fighters', unit: 'gewonnen CPU-matches', maxPerSecond: 1, bonus: 1 },
   rave: { title: 'Rave Rush', unit: 'punten', maxPerSecond: 1600, bonus: 3500 },
   dixie: { title: 'Dixie Dash', unit: 'punten', maxPerSecond: 460, bonus: 2100 },
@@ -109,8 +109,10 @@ function createStore(dir, now) {
       if (run.finished === null) {
         const seconds = (now() - run.started) / 1000;
         const game = arcadeGames[run.game];
+        // Crowd Surfing gains passive points faster with each level, alongside combo bonuses.
+        const maxScore = game.bonus + Math.ceil(game.maxPerSecond * seconds + (game.growth ?? 0) * seconds ** 2);
         if ((run.game === 'fighters' && (score > 1 || (score === 1 && seconds < 4))) ||
-            (run.game !== 'fighters' && score > game.bonus + Math.ceil(seconds * game.maxPerSecond))) {
+            (run.game !== 'fighters' && score > maxScore)) {
           fail(422, 'Deze score past niet bij de speelronde.');
         }
         finishRun.run(score, now(), id);
