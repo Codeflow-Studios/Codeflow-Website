@@ -1,5 +1,4 @@
-import { canWalk, grounds, paths, sideStands, venues } from './layout.js';
-import { inBackstage } from './backstage-layout.js';
+import { canWalk, grounds, hiddenAreaAt, paths, sideStands, venues } from './layout.js';
 
 const step = 2;
 const gridX = Math.ceil((grounds.maxX - grounds.minX) / step);
@@ -114,7 +113,7 @@ export function createMap(canvas) {
   let way = [];
   return (player, marked, visited) => {
     ctx.drawImage(terrain, 0, 0);
-    const hiddenPlayer = inBackstage(player.x, player.z);
+    const hiddenPlayer = hiddenAreaAt(player.x, player.z);
     if (marked && !hiddenPlayer) {
       const start = closestCell(player.x, player.z);
       if (start !== from || marked !== to) {

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { benches, lanterns, sideStands, trees, venues } from './layout.js';
+import { benches, hiddenAreaAt, lanterns, sideStands, trees, venues, visibleInArea } from './layout.js';
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
@@ -14,8 +14,10 @@ import { paintballHover } from './paintball.js';
 import { addPaintballEffects } from './paintball-visuals.js';
 import { createPerformer } from './performer-model.js';
 import { createFestivalAtmosphere } from './console-lighting.js';
-import { inBackstage, onBackstageGround, rearGate } from './backstage-layout.js';
+import { onBackstageGround, rearGate } from './backstage-layout.js';
 import { addBackstage } from './backstage.js';
+import { onParkingGround, parkingGate } from './parking-layout.js';
+import { addParking } from './parking.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -239,7 +241,7 @@ export function createWorld(container, reduceMotion, paintball) {
     return mesh;
   }
 
-  function sign(text, x, y, z, w, h, background, foreground = '#141a23', ground = false) {
+  function sign(text, x, y, z, w, h, background, foreground = '#141a23', ground = false, yaw = 0) {
     const texture = makeTexture(text.length * 8 + 12, 12, (ctx, width, height) => {
       if (background) {
         ctx.fillStyle = background;
@@ -257,7 +259,7 @@ export function createWorld(container, reduceMotion, paintball) {
     texture.magFilter = THREE.NearestFilter;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    panel(texture, x, y, z, w, h, { ground });
+    panel(texture, x, y, z, w, h, { ground }).rotation.y = yaw;
   }
 
   function cover(venue, x, y, z, w, h) {
@@ -301,6 +303,7 @@ export function createWorld(container, reduceMotion, paintball) {
     if (Math.abs(x) < 9 && z > 40) continue;
     const size = 3.8 + random() * 9, variant = random();
     if (x > 3 && x < 42 && z < -43 && z > -72) continue;
+    if (onParkingGround(x, z, size * .5)) continue;
     pine(x, z, size, variant);
   }
   for (let i = 0; i < 42; i++) {
@@ -308,7 +311,7 @@ export function createWorld(container, reduceMotion, paintball) {
     const z = -49 + random() * 105;
     if (Math.abs(x) <= 50 && z > -43 && z < 43) continue;
     const size = 1 + random() * 3, variant = random() * tau;
-    if (onBackstageGround(x, z)) continue;
+    if (onBackstageGround(x, z) || onParkingGround(x, z, size * .5)) continue;
     prop(rock, '#3c4e52', x, .35, z, size, 1.2, 1.4, variant);
   }
 
@@ -327,7 +330,9 @@ export function createWorld(container, reduceMotion, paintball) {
   railing(-51, -43, rearGate.left, -43, '#65797b', 15);
   railing(rearGate.right, -43, 51, -43, '#65797b', 10);
   for (const x of [-51, 51]) railing(x, -43, x, 43, '#65797b', 22);
-  railing(-51, 43, -5, 43, '#7b827e', 12);
+  railing(-51, 43, parkingGate.left, 43, '#7b827e', 12);
+  prop(post, '#424b54', parkingGate.right, .89, 43, .21, 1.78, .21);
+  prop(post, '#b9be91', parkingGate.right, 1.82, 43, .27, .09, .27, 0, 0, true);
   railing(5, 43, 51, 43, '#7b827e', 12);
 
   const bulbs = [];
@@ -405,7 +410,14 @@ export function createWorld(container, reduceMotion, paintball) {
     floorSpot(pink, x, 39.3, 4.3, 4.9, .16, true);
   }
   box(ink, 0, 4.92, 41.42, 13, 1.24, .74);
-  sign('SKUMIC FESTIVAL', 0, 4.92, 41.80, 11.2, 1.12, '#dafa91');
+  box('#212438', 1.75, 5.0, 41.42, 9.28, 1.03, .80);
+  box('#303d37', -4.75, 5.0, 41.42, 3.37, 1.03, .80);
+  for (const side of [-1, 1]) {
+    const z = 41.42 + side * .411;
+    const yaw = side < 0 ? Math.PI : 0;
+    sign('INGANG', 1.75, 5.01, z, 3.83, .78, null, '#daef98', false, yaw);
+    sign('PARKING', -4.72, 5.01, z, 3.18, .57, null, '#daef98', false, yaw);
+  }
   sign('SKUMIC', 0, .063, 24.9, 8.9, 2, null, '#dbd4be', true);
 
   function deck(venue) {
@@ -583,6 +595,7 @@ export function createWorld(container, reduceMotion, paintball) {
   const animateCharacters = addCharacters(THREE, scene, reduceMotion, paintball.walkers);
   const animatePaintball = addPaintballEffects(THREE, scene, paintball, reduceMotion);
   const updateBackstage = addBackstage(THREE, scene, evergreen);
+  const updateParking = addParking(THREE, scene, evergreen);
   const pickup = new THREE.Group();
   pickup.scale.setScalar(1.24);
   scene.add(pickup);
@@ -608,13 +621,15 @@ export function createWorld(container, reduceMotion, paintball) {
   function frame(player, elapsed, time, marked, nearby) {
     rig.update(player, elapsed);
     const backstageChanged = updateBackstage(player, rig.overview, paintball.manager, reduceMotion);
-    const privatePosition = inBackstage(player.x, player.z);
+    const parkingChanged = updateParking(player, rig.overview, time, reduceMotion);
+    const privatePosition = hiddenAreaAt(player.x, player.z);
+    const visibleArea = rig.overview ? null : privatePosition;
     playerModels.visible = !rig.overview || !privatePosition;
     animateCharacters(player, elapsed, time, rig.overview);
     animatePlayer(player, elapsed, time, rig.overview, reduceMotion);
-    animatePaintball(!rig.overview && privatePosition);
+    animatePaintball(visibleArea);
     const marker = paintball.pickup;
-    const canSeePickup = !inBackstage(marker.x, marker.z) || (!rig.overview && privatePosition);
+    const canSeePickup = visibleInArea(marker.x, marker.z, visibleArea);
     pickup.visible = pickupGlow.visible = Boolean(player.artist) && !player.hasPaintball && canSeePickup;
     if (pickup.visible) {
       pickup.position.set(marker.x, marker.dropped ? .26 : paintballHover(time, reduceMotion), marker.z);
@@ -634,7 +649,7 @@ export function createWorld(container, reduceMotion, paintball) {
     }
     animateLights(reduceMotion ? 0 : time, player);
     animateGroundLight(reduceMotion ? 0 : time);
-    if (backstageChanged || time - lastShadow >= 1 / 18) {
+    if (backstageChanged || parkingChanged || time - lastShadow >= 1 / 18) {
       renderer.shadowMap.needsUpdate = true;
       lastShadow = time;
     }

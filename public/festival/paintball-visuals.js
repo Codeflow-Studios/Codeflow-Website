@@ -1,5 +1,5 @@
 import { maxPaintCapsules, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
-import { inBackstage } from './backstage-layout.js';
+import { visibleInArea } from './layout.js';
 
 export function addPaintballEffects(THREE, scene, paintball, reduceMotion) {
   const geometry = new THREE.BoxGeometry();
@@ -34,8 +34,8 @@ export function addPaintballEffects(THREE, scene, paintball, reduceMotion) {
     place(mesh, i, color);
   }
 
-  return function animate(showBackstage = false) {
-    const visible = item => showBackstage || !inBackstage(item.x, item.z);
+  return function animate(area) {
+    const visible = item => visibleInArea(item.x, item.z, area);
     let i = 0;
     for (const ball of paintball.balls) {
       if (!visible(ball)) continue;

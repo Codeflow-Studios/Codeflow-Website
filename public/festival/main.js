@@ -1,9 +1,8 @@
-import { canWalk, entrance, venues } from './layout.js';
+import { canWalk, entrance, hiddenAreaAt, venues, visibleInArea } from './layout.js';
 import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
 import { createPaintball, limitPaintElevation } from './paintball.js';
-import { inBackstage } from './backstage-layout.js';
 
 const $ = id => document.getElementById(id);
 const worldElement = $('world');
@@ -255,9 +254,9 @@ $('enter-game').addEventListener('click', enterGame);
 
 function canPickUpPaintball() {
   const { x, z, radius } = paintball.pickup;
-  const privatePickup = inBackstage(x, z);
+  const area = rig?.overview ? null : hiddenAreaAt(player.x, player.z);
   return player.artist && !player.hasPaintball && !gameDialog.open && !artistDialog.open &&
-    (!privatePickup || (!rig?.overview && inBackstage(player.x, player.z))) &&
+    visibleInArea(x, z, area) &&
     Math.hypot(player.x - x, player.z - z) <= radius;
 }
 
@@ -453,7 +452,7 @@ function walk(elapsed) {
   const side = pressed(eastKeys) - pressed(westKeys) + stick.x;
   const forward = pressed(southKeys) - pressed(northKeys) + stick.z;
   const length = Math.hypot(side, forward);
-  const privateOverview = rig?.overview && inBackstage(player.x, player.z);
+  const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z);
   const moving = !privateOverview && length >= .075;
   const yaw = rig?.movementYaw(moving) ?? 0;
   player.speed = 0;
@@ -467,9 +466,9 @@ function walk(elapsed) {
   const previousZ = player.z;
   const newX = player.x + x * speed * elapsed;
   const newZ = player.z + z * speed * elapsed;
-  const allowBackstage = Boolean(rig && !rig.overview);
-  if (canWalk(newX, player.z, allowBackstage)) player.x = newX;
-  if (canWalk(player.x, newZ, allowBackstage)) player.z = newZ;
+  const allowHiddenAreas = Boolean(rig && !rig.overview);
+  if (canWalk(newX, player.z, allowHiddenAreas)) player.x = newX;
+  if (canWalk(player.x, newZ, allowHiddenAreas)) player.z = newZ;
   const deltaX = player.x - previousX, deltaZ = player.z - previousZ;
   const travel = Math.hypot(deltaX, deltaZ);
   player.speed = travel / elapsed;
@@ -553,7 +552,7 @@ async function start() {
             player.heading = rig.paintHeading;
             player.paintElevation = rig.paintElevation;
           }
-          const privateOverview = rig?.overview && inBackstage(player.x, player.z);
+          const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z);
           const firing = player.hasPaintball && !privateOverview && (paintQueued || held.has('f') || paintPointer !== null);
           paintball.update(player, dt, firing, player.heading, player.paintElevation);
           paintQueued = false;
@@ -562,7 +561,7 @@ async function start() {
       updateNearby();
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);
-      if (player.hasPaintball && !(rig?.overview && inBackstage(player.x, player.z))) {
+      if (player.hasPaintball && !(rig?.overview && hiddenAreaAt(player.x, player.z))) {
         const point = paintball.preview(player, player.heading, player.paintElevation);
         const aim = (world.projectPaint || world.project)(point.x, point.y, point.z);
         paintAim.classList.toggle('on-target', Boolean(point.onTarget));
@@ -573,8 +572,8 @@ async function start() {
         paintAim.hidden = true;
       }
       paintHit.hidden = true;
-      if (lastHit && now < lastHit.until && (!inBackstage(lastHit.x, lastHit.z) ||
-        (!rig?.overview && inBackstage(player.x, player.z)))) {
+      if (lastHit && now < lastHit.until && visibleInArea(lastHit.x, lastHit.z,
+        rig?.overview ? null : hiddenAreaAt(player.x, player.z))) {
         const impact = (world.projectPaint || world.project)(lastHit.x, lastHit.y, lastHit.z);
         if (impact.inFront !== false) {
           paintHit.style.transform = `translate(${impact.x}px, ${impact.y}px)`;
