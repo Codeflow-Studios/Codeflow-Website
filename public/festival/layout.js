@@ -49,9 +49,30 @@ export const sideStands = [
   { x: 24, z: 30, width: 9, depth: 4, color: '#8ed6cc', label: 'MERCH' },
 ];
 
+export const festivalBar = { x: 13.2, z: 18.05, width: 10.8, depth: 5.5 };
+export const barServingTime = 2.15;
+export const barSides = [
+  { direction: 'north', heading: Math.PI, normalX: 0, normalZ: -1, offset: -1.95 },
+  { direction: 'east', heading: Math.PI / 2, normalX: 1, normalZ: 0, offset: 0 },
+  { direction: 'south', heading: 0, normalX: 0, normalZ: 1, offset: 1.95 },
+  { direction: 'west', heading: -Math.PI / 2, normalX: -1, normalZ: 0, offset: 0 },
+];
+
+export function barCounterAt(x, z) {
+  const dx = x - festivalBar.x, dz = z - festivalBar.z;
+  for (const side of barSides) {
+    const normal = dx * side.normalX + dz * side.normalZ;
+    const along = dx * side.normalZ + dz * side.normalX;
+    const depth = (side.normalX ? festivalBar.width : festivalBar.depth) / 2;
+    const width = (side.normalX ? festivalBar.depth : festivalBar.width) / 2;
+    if (normal >= depth && normal <= depth + 2.3 && Math.abs(along) <= width) return side.direction;
+  }
+  return null;
+}
+
 export const benches = [
   [-17, -13], [-21, -17], [17, -13], [21, -17],
-  [-13, 22], [13, 22],
+  [-13, 22], [31.2, 24.6],
 ];
 
 export const lanterns = [
@@ -73,6 +94,7 @@ export const solids = [
   bounds(-33, -17.8, 17.6, 6.4, 14),
   ...venues.map(({ x, z, width, depth, signHeight }) => bounds(x, z, width, depth, signHeight)),
   ...sideStands.map(({ x, z, width, depth }) => bounds(x, z, width, depth, 4.4)),
+  bounds(festivalBar.x, festivalBar.z, festivalBar.width, festivalBar.depth, 1.24),
   ...benches.map(([x, z]) => bounds(x, z, 3.4, 1.5, .95)),
   ...lanterns.map(([x, z]) => bounds(x, z, 0.65, 0.65, 5.74)),
   ...trees.map(([x, z, size]) => bounds(x, z, size * .21, size * .21, size)),

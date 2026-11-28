@@ -1,4 +1,4 @@
-import { canWalk, entrance, hiddenAreaAt, venues, visibleInArea } from './layout.js';
+import { barCounterAt, barServingTime, canWalk, entrance, hiddenAreaAt, venues, visibleInArea } from './layout.js';
 import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
@@ -23,12 +23,17 @@ const paintCount = $('paint-count');
 const pickupCard = $('paintball-pickup');
 const pickupMessage = $('paintball-acquired');
 const hitMarkerDuration = 220;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastHit = null;
 const paintball = createPaintball((hits, impact) => {
   paintCount.textContent = `${hits} verftreffers`;
   lastHit = { ...impact, until: performance.now() + hitMarkerDuration };
-});
+}, reduceMotion);
 const nearbyCard = $('nearby');
+const barCard = $('bar-counter');
+const barButton = $('order-drink');
+const barStatus = $('bar-status');
+const barService = { side: null, started: -Infinity };
 const artistDialog = $('artist-dialog');
 const artistNames = { gauthier: 'Gauthier', matar: 'Matar' };
 const artistKey = 'skumic.festival.artist';
@@ -42,7 +47,6 @@ const held = new Set();
 const signs = new Map();
 const legend = new Map();
 const stick = { x: 0, z: 0, pointer: null };
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touchControls = matchMedia('(pointer: coarse)');
 const northKeys = ['arrowup', 'z', 'w'];
 const southKeys = ['arrowdown', 's'];
@@ -251,6 +255,19 @@ gameDialog.addEventListener('close', () => {
 });
 $('back-to-festival').addEventListener('click', () => gameDialog.close());
 $('enter-game').addEventListener('click', enterGame);
+barButton.addEventListener('click', orderDrink);
+
+function orderDrink() {
+  if (barCard.hidden || barButton.disabled || enteringGame || gameDialog.open || artistDialog.open) return false;
+  const side = barCounterAt(player.x, player.z);
+  if (!side) return false;
+  const now = performance.now() / 1000;
+  if (now - barService.started < barServingTime) return false;
+  barService.side = side;
+  barService.started = now;
+  barButton.disabled = true;
+  return true;
+}
 
 function canPickUpPaintball() {
   const { x, z, radius } = paintball.pickup;
@@ -428,6 +445,8 @@ window.addEventListener('keydown', event => {
     } else if (nearby) {
       event.preventDefault();
       enterGame();
+    } else if (!event.repeat && orderDrink()) {
+      event.preventDefault();
     }
   }
 });
@@ -479,12 +498,21 @@ function walk(elapsed) {
   player.forward = -(deltaX * Math.sin(yaw) + deltaZ * Math.cos(yaw)) / travel;
 }
 
-function updateNearby() {
+function updateNearby(now) {
   const next = venues.find(zone => Math.hypot(player.x - zone.doorX, player.z - zone.doorZ) < 4.8) || null;
   const pickup = Boolean(canPickUpPaintball());
   pickupCard.hidden = !pickup;
   nearbyCard.hidden = pickup || !next;
-  $('walk-hint').hidden = pickup || Boolean(next);
+  const barSide = !pickup && !next && player.artist && !rig?.overview ? barCounterAt(player.x, player.z) : null;
+  barCard.hidden = !barSide;
+  const sinceOrder = now - barService.started;
+  barButton.disabled = sinceOrder < barServingTime;
+  if (barSide) {
+    const status = sinceOrder < barServingTime ? 'In de maak…' :
+      barService.side === barSide && sinceOrder < barServingTime + 2 ? 'Je drankje is klaar.' : '';
+    if (barStatus.textContent !== status) barStatus.textContent = status;
+  }
+  $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide);
   if (next === nearby) return;
   nearby = next;
   if (nearby) {
@@ -517,11 +545,11 @@ async function start() {
   ]);
   let world;
   try {
-    world = createWorld(worldElement, reduceMotion, paintball);
+    world = createWorld(worldElement, reduceMotion, paintball, barService);
   } catch (error) {
     console.warn('3D-weergave starten', error);
     worldElement.replaceChildren();
-    world = createFlatWorld(worldElement, paintball);
+    world = createFlatWorld(worldElement, paintball, barService);
     $('notice').textContent = 'Bovenaanzicht actief';
     $('notice').hidden = false;
   }
@@ -558,7 +586,7 @@ async function start() {
           paintQueued = false;
         }
       }
-      updateNearby();
+      updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);
       if (player.hasPaintball && !(rig?.overview && hiddenAreaAt(player.x, player.z))) {

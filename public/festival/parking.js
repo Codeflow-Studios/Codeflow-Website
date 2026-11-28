@@ -1,4 +1,4 @@
-import { inParking, onParkingGround, parkingFences, parkingLamp, parkingLot, parkingPassages, parkingVehicles } from './parking-layout.js';
+import { inParking, onParkingGround, parkingFences, parkingLamp, parkingLot, parkingPassages, parkingVehicles, tourManagerAnchor } from './parking-layout.js';
 
 const tau = Math.PI * 2;
 const vehicleCabins = {
@@ -338,7 +338,7 @@ export function addParking(THREE, scene, spruce) {
 
   const manager = new THREE.Group();
   manager.name = 'Tourmanager';
-  manager.position.set(x + .055, height - .20, z + 1.42);
+  manager.position.set(tourManagerAnchor.x, tourManagerAnchor.y, tourManagerAnchor.z);
   const clothes = '#92784a', briefs = '#e6d8bd', denim = '#4b536a', skin = '#dca580';
   const cloth = new THREE.MeshStandardMaterial({ roughness: .98 });
   function character(shape, color, px, py, pz, w, h, d) {
@@ -360,15 +360,29 @@ export function addParking(THREE, scene, spruce) {
   character(foliage, briefs, 0, -1.17, .21, .69, .46, .55);
   character(cube, '#815575', 0, -1.01, .22, .62, .11, .43);
   character(foliage, clothes, .04, -1.43, .49, .75, .60, .77).rotation.x = -1;
+  const stain = character(foliage, '#ffffff', -.10, -1.42, .81, .23, .16, .045);
+  stain.visible = false;
   character(cylinder, skin, .075, -1.53, .87, .22, .22, .24).rotation.x = Math.PI / 2;
+  function joint(x, y, z, pieces) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    manager.add(pivot);
+    for (const piece of pieces) pivot.attach(piece);
+    return pivot;
+  }
+  const arms = [], legs = [];
   for (const side of [-1, 1]) {
     const spread = side * .22;
-    limb(denim, [spread, -1.29, .13], [spread * 1.57, -1.85, -.02 + .15 * side], .30);
-    limb(denim, [spread * 1.57, -1.85, -.02 + .15 * side], [spread * 1.72, -2.32 + .12 * side, .13], .23);
-    character(foliage, '#302f3c', spread * 1.72, -2.36 + .12 * side, .24, .25, .20, .45);
-    limb(clothes, [spread * 1.53, -1.44, .66], [spread * 1.89, -1.82 + .14 * side, .81], .23);
-    limb(clothes, [spread * 1.89, -1.82 + .14 * side, .81], [spread * 1.69, -2.04 + .21 * side, .98], .17);
-    character(foliage, skin, spread * 1.69, -2.06 + .21 * side, .99, .18, .21, .16);
+    legs.push(joint(spread, -1.29, .13, [
+      limb(denim, [spread, -1.29, .13], [spread * 1.57, -1.85, -.02 + .15 * side], .30),
+      limb(denim, [spread * 1.57, -1.85, -.02 + .15 * side], [spread * 1.72, -2.32 + .12 * side, .13], .23),
+      character(foliage, '#302f3c', spread * 1.72, -2.36 + .12 * side, .24, .25, .20, .45),
+    ]));
+    arms.push(joint(spread * 1.53, -1.44, .66, [
+      limb(clothes, [spread * 1.53, -1.44, .66], [spread * 1.89, -1.82 + .14 * side, .81], .23),
+      limb(clothes, [spread * 1.89, -1.82 + .14 * side, .81], [spread * 1.69, -2.04 + .21 * side, .98], .17),
+      character(foliage, skin, spread * 1.69, -2.06 + .21 * side, .99, .18, .21, .16),
+    ]));
   }
   const fallback = character(foliage, skin, .08, -1.53, .98, .55, .64, .54);
   const portrait = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .045, toneMapped: false }));
@@ -380,7 +394,7 @@ export function addParking(THREE, scene, spruce) {
 
   for (const root of [yard, grove, fringe]) batch(root, root === yard);
   let requested = false;
-  return function update(player, overview, time, reduceMotion) {
+  return function update(player, overview, reaction) {
     const visible = !overview && inParking(player.x, player.z);
     const changed = yard.visible !== visible;
     yard.visible = visible;
@@ -406,9 +420,14 @@ export function addParking(THREE, scene, spruce) {
         portrait.visible = true;
       });
     }
-    const swing = reduceMotion ? 0 : time;
-    manager.rotation.z = .065 * Math.sin(swing * 1.8);
-    manager.rotation.x = .055 * Math.sin(swing * 1.32 + .1);
+    const { pitch, roll, flail } = reaction.pose;
+    manager.rotation.set(pitch, 0, roll);
+    arms[0].rotation.set(flail, 0, -Math.abs(flail) * .8);
+    arms[1].rotation.set(-flail * .86, 0, Math.abs(flail));
+    legs[0].rotation.x = -flail * .6;
+    legs[1].rotation.x = flail * .73;
+    stain.visible = reaction.paintTime > 0;
+    if (stain.visible) stain.material.color.set(reaction.color);
     return changed;
   };
 }

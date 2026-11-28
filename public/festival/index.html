@@ -79,6 +79,10 @@
         <strong>Paintballgun</strong>
         <button class="play-button" id="pick-up-paintball" type="button" aria-label="Paintballgun oppakken"><kbd>E</kbd><span>Oppakken</span></button>
       </div>
+      <div id="bar-counter" class="nearby pickup-card" hidden>
+        <div class="nearby-copy"><strong>Drankbar</strong><span id="bar-status" role="status"></span></div>
+        <button type="button" id="order-drink" class="play-button"><kbd>E</kbd> Neem een drankje</button>
+      </div>
       <div id="nearby" class="nearby" hidden>
         <div class="nearby-copy"><span id="nearby-type" class="eyebrow"></span><strong id="nearby-title"></strong></div>
         <button class="play-button" id="enter-game" type="button"><kbd>E</kbd><span>Speel</span></button>
@@ -133,14 +137,19 @@
   </dialog>
   <script type="importmap">
     {"imports": {
-      "/festival/camera.js": "/festival/camera.js?v=secret-parking-1",
-      "/festival/characters.js": "/festival/characters.js?v=secret-parking-1",
-      "/festival/layout.js": "/festival/layout.js?v=secret-parking-1",
-      "/festival/map.js": "/festival/map.js?v=secret-parking-1",
+      "/festival/camera.js": "/festival/camera.js?v=bar-and-paint-1",
+      "/festival/characters.js": "/festival/characters.js?v=bar-and-paint-1",
+      "/festival/crowd-models.js": "/festival/crowd-models.js?v=bar-and-paint-1",
+      "/festival/flat-world.js": "/festival/flat-world.js?v=bar-and-paint-1",
+      "/festival/layout.js": "/festival/layout.js?v=bar-and-paint-1",
+      "/festival/map.js": "/festival/map.js?v=bar-and-paint-1",
       "/festival/paintball-visuals.js": "/festival/paintball-visuals.js?v=secret-parking-1",
-      "/festival/world.js": "/festival/world.js?v=secret-parking-1"
+      "/festival/paintball.js": "/festival/paintball.js?v=bar-and-paint-1",
+      "/festival/parking-layout.js": "/festival/parking-layout.js?v=bar-and-paint-1",
+      "/festival/parking.js": "/festival/parking.js?v=bar-and-paint-1",
+      "/festival/world.js": "/festival/world.js?v=bar-and-paint-1"
     }}
   </script>
-  <script type="module" src="/festival/main.js?v=secret-parking-1"></script>
+  <script type="module" src="/festival/main.js?v=bar-and-paint-1"></script>
 </body>
 </html>

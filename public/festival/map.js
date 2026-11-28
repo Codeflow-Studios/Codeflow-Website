@@ -1,4 +1,4 @@
-import { canWalk, grounds, hiddenAreaAt, paths, sideStands, venues } from './layout.js';
+import { canWalk, festivalBar, grounds, hiddenAreaAt, paths, sideStands, venues } from './layout.js';
 
 const step = 2;
 const gridX = Math.ceil((grounds.maxX - grounds.minX) / step);
@@ -97,6 +97,9 @@ export function createMap(canvas) {
     ink.fillStyle = '#8f8170';
     ink.fillRect(xAt(stand.x - stand.width / 2), zAt(stand.z - stand.depth / 2), stand.width * scale, stand.depth * scale);
   }
+  const bar = festivalBar;
+  ink.fillStyle = '#90a99f';
+  ink.fillRect(xAt(bar.x - bar.width / 2), zAt(bar.z - bar.depth / 2), bar.width * scale, bar.depth * scale);
   for (const zone of venues) {
     const left = xAt(zone.x - zone.width / 2);
     const top = zAt(zone.z - zone.depth / 2);

@@ -27,6 +27,7 @@ export const parkingVehicles = [
   { kind: 'coupe', x: -17.4, z: 61.25, width: 2.06, depth: 4.0, height: 1.26, yaw: 0, color: '#657a9c' },
 ];
 export const parkingLamp = { x: -37.55, z: 49.55, height: 6.65 };
+export const tourManagerAnchor = { x: parkingLamp.x + .055, y: parkingLamp.height - .20, z: parkingLamp.z + 1.42 };
 
 function solid(x, z, width, depth, top) {
   return { left: x - width / 2, right: x + width / 2, back: z - depth / 2, front: z + depth / 2, top };

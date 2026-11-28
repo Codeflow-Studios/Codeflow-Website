@@ -1,6 +1,7 @@
-import { canWalk, entrance, solids } from './layout.js';
+import { canWalk, entrance, hiddenAreaAt, solids } from './layout.js';
 import { dropWalker, stepRagdoll } from './ragdoll.js';
-import { inBackstage, managerSeat } from './backstage-layout.js';
+import { managerSeat } from './backstage-layout.js';
+import { createTourManager } from './tour-manager-motion.js';
 
 const routes = [
   [[-4, 16], [4, 16], [4, 21], [-4, 21]],
@@ -48,7 +49,7 @@ function launch(player, heading, elevation) {
     originY: .024 + player.jumpHeight + height,
     originZ: player.z - markerGrip.x * dx + length * dz,
     vx: dx * forward * speed, vy: raised * speed, vz: dz * forward * speed,
-    backstageShot: inBackstage(player.x, player.z),
+    area: hiddenAreaAt(player.x, player.z),
   };
 }
 
@@ -74,13 +75,13 @@ function hitWalker({ x, y, z }, walkers) {
     y < walker.size && (x - walker.x)**2 + (z - walker.z)**2 < .53**2);
 }
 
-function hitManager({ x, y, z, backstageShot }) {
-  if (!backstageShot || y <= .84 || y >= 2.56) return false;
+function hitManager({ x, y, z, area }) {
+  if (area !== 'backstage' || y <= .84 || y >= 2.56) return false;
   const radius = y < 2.12 ? .48 : .29;
   return ((x - managerSeat.x) / radius) ** 2 + ((z - managerSeat.z - .15) / .46) ** 2 < 1;
 }
 
-export function createPaintball(onHit) {
+export function createPaintball(onHit, reduceMotion = false) {
   const walkers = routes.map((route, i) => ({
     x: route[0][0], z: route[0][1], y: .066, route, stop: 1, size: 2.25 + i % 4 * .09,
     outfit: 1 + i % 8, phase: i * 1.9, walking: true, pace: 1.35 + (i % 5) * .18,
@@ -92,19 +93,27 @@ export function createPaintball(onHit) {
   const capsules = [];
   const flashes = [];
   const manager = { react: 0, paintTime: 0, color: paintColors[0] };
+  const tourManager = createTourManager(reduceMotion);
   const pickup = { ...paintballPickup, dropped: false, heading: -.85 };
   let cooldown = 0, fired = 0, hits = 0, timeSinceShot = Infinity;
+
+  function targetAt(trace, travelTime = 0) {
+    if (hitManager(trace)) return manager;
+    if (tourManager.contains(trace, travelTime)) return tourManager;
+    return hitWalker(trace, walkers);
+  }
 
   function preview(player, heading, elevation) {
     const trace = launch(player, heading, elevation);
     const steps = Math.ceil(flightTime / sampleTime);
     for (let i = 0; i <= steps; i++) {
-      placeBall(trace, i * flightTime / steps);
+      const travelTime = i * flightTime / steps;
+      placeBall(trace, travelTime);
       if (hitsScenery(trace)) {
         trace.y = Math.max(.08, trace.y);
         return trace;
       }
-      if (hitManager(trace) || hitWalker(trace, walkers)) {
+      if (targetAt(trace, travelTime)) {
         trace.onTarget = true;
         return trace;
       }
@@ -141,6 +150,7 @@ export function createPaintball(onHit) {
     const recoil = timeSinceShot / .034;
     player.markerKick = recoil < 9 ? recoil * Math.exp(1 - recoil) : 0;
     if (firing) fire(player, heading, elevation);
+    tourManager.update(dt);
     manager.react = Math.max(0, manager.react - dt);
     manager.paintTime = Math.max(0, manager.paintTime - dt);
     for (const walker of walkers) {
@@ -187,22 +197,26 @@ export function createPaintball(onHit) {
         placeBall(ball, time);
         ball.age = time;
         const blocked = hitsScenery(ball);
-        const target = blocked ? null : hitManager(ball) ? manager : hitWalker(ball, walkers);
+        const target = blocked ? null : targetAt(ball);
         if (blocked || target) {
           bursts.push({ x: ball.x, y: Math.max(.08, ball.y), z: ball.z,
             color: ball.color, age: 0, surface: blocked ? .5 : 1 });
           if (target) {
-            target.color = ball.color;
-            target.paintTime = 6;
-            if (target === manager) {
-              manager.react = managerReactionTime;
-            } else if (++target.hits >= hitsToFall) {
-              target.downed = true;
-              target.doll = dropWalker(target, ball);
-              target.walking = false;
-              target.react = 0;
+            if (target === tourManager) {
+              tourManager.hit(ball);
             } else {
-              target.react = .42;
+              target.color = ball.color;
+              target.paintTime = 6;
+              if (target === manager) {
+                manager.react = managerReactionTime;
+              } else if (++target.hits >= hitsToFall) {
+                target.downed = true;
+                target.doll = dropWalker(target, ball);
+                target.walking = false;
+                target.react = 0;
+              } else {
+                target.react = .42;
+              }
             }
             onHit(++hits, { x: ball.x, y: ball.y, z: ball.z });
           }
@@ -250,5 +264,5 @@ export function createPaintball(onHit) {
     }
   }
 
-  return { walkers, balls, bursts, capsules, flashes, manager, pickup, update, preview };
+  return { walkers, balls, bursts, capsules, flashes, manager, tourManager, pickup, update, preview };
 }

@@ -1,5 +1,6 @@
 import { paintDots } from './paintball.js';
 import { dollLimbs } from './ragdoll.js';
+import { barServingTime } from './layout.js';
 
 // Fans share geometry and draw calls, while their poses and clothes vary by person.
 export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMotion) {
@@ -62,6 +63,10 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
     }
     const shoulders = [], elbows = [], hips = [], knees = [];
     const paint = [];
+    if (actor.barSide) {
+      part(chest, box, '#3b4447', 0, .115, .101, .224, .224, .019);
+      part(chest, box, '#8fd9ba', 0, .159, .116, .072, .034, .013);
+    }
     if (actor.route) {
       for (const side of [-1, 1]) for (const [x, y, size] of paintDots) {
         const mark = part(chest, box, actor.color, x * .55, .15 + y * .6, side * .102,
@@ -95,6 +100,16 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
         part(mic, cylinder, dark, 0, -.018, 0, .019, .10, .019);
         part(mic, round, '#c8d4d5', 0, -.078, 0, .029, .03, .029);
       }
+    }
+    if (actor.barSide) {
+      const cup = joint(elbows[0], 0, -.148, .034);
+      cup.rotation.x = 1.30;
+      part(cup, cylinder, '#e3bf82', 0, -.018, 0, .047, .105, .047);
+      part(cup, cylinder, '#eee2c7', 0, .027, 0, .049, .017, .049);
+      const bottle = joint(elbows[1], .012, -.149, .028);
+      bottle.rotation.x = 1.16;
+      part(bottle, cylinder, '#68ad9b', 0, -.023, 0, .032, .112, .032);
+      part(bottle, cylinder, '#9acaaf', 0, .048, 0, .015, .063, .015);
     }
     if (hat === 'guitar') {
       const guitar = joint(chest, -.022, .08, .13);
@@ -168,6 +183,23 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
         shoulders[k].rotation.set(-.25 + .20 * sway * sign, 0, sign * (cheer + .18 * step));
         elbows[k].rotation.x = hat === 'mic' || hat === 'guitar' ? -1.22 : -.55 + .23 * step;
         hips[k].rotation.set(.035 * sway * sign, 0, sign * (.023 + .03 * step));
+      }
+      if (actor.barSide) {
+        const since = time - actor.barService.started;
+        const serving = actor.barSide === actor.barService.side && since < barServingTime;
+        const cycle = serving ? Math.max(0, since / barServingTime) : (time / 4.4 + actor.phase) % 1;
+        const pour = Math.sin(Math.PI * Math.max(0, Math.min(1, (cycle - .09) / .63))) ** 2;
+        const place = Math.sin(Math.PI * Math.max(0, Math.min(1, (cycle - .65) / .35))) ** 2;
+        const motion = reduceMotion ? .42 : 1;
+        body.position.y = .48;
+        chest.rotation.set((.08 + .19 * place) * motion, .10 * pour * motion, 0);
+        head.rotation.set((.13 + .32 * pour) * motion, -.10 * pour * motion, 0);
+        shoulders[0].rotation.set(-.54 - (.44 * pour + .77 * place) * motion, 0, -.22 + .39 * pour * motion);
+        shoulders[1].rotation.set(-.59 - .66 * pour * motion, 0, .34 - .59 * pour * motion);
+        elbows[0].rotation.set(-.72 + .42 * place * motion, 0, 0);
+        elbows[1].rotation.set(-.85, 0, -.68 * pour * motion);
+        hips[0].rotation.set(0, 0, -.09);
+        hips[1].rotation.set(0, 0, .09);
       }
       if (actor.route) {
         root.position.set(actor.x, actor.y, actor.z);

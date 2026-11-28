@@ -298,9 +298,9 @@ export function createFlatWalkerSprites(walkers) {
   return { sprites, palettes, width: W, height: H };
 }
 
-export function addCharacters(THREE, scene, reduceMotion, walkers) {
+export function addCharacters(THREE, scene, reduceMotion, walkers, bartenders) {
   const audience = createAudience();
-  const actors = [...audience, ...walkers];
+  const actors = [...audience, ...walkers, ...bartenders];
   const animateCrowd = createCrowd(THREE, scene, actors, outfits, skinTones, reduceMotion);
   const plane = new THREE.PlaneGeometry(1, 1);
   const shadowTex = new Uint8Array(20 * 14 * 4);

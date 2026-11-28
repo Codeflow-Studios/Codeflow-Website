@@ -1,4 +1,4 @@
-import { benches, grounds, lanterns, paths, sideStands, trees, venues } from './layout.js';
+import { barServingTime, barSides, benches, festivalBar, grounds, lanterns, paths, sideStands, trees, venues } from './layout.js';
 import { drawMarquee } from './stage-murals.js';
 import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
 import { createFlatArtistSprites, createFlatWalkerSprites } from './characters.js';
@@ -8,7 +8,7 @@ import { dollLimbs } from './ragdoll.js';
 
 const { dark, purple, pink, yellow } = festivalLights;
 
-export function createFlatWorld(container, paintball) {
+export function createFlatWorld(container, paintball, service) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -137,6 +137,23 @@ export function createFlatWorld(container, paintball) {
         rectangle(stand.x - stand.width / 2 + (i + .5) * stand.width / 7, stand.z - .45,
           stand.width / 7, stand.depth - .72, i % 2 ? '#efe1bd' : stand.color);
       }
+    }
+
+    const bar = festivalBar;
+    rectangle(bar.x, bar.z, bar.width + .7, bar.depth + .7, deck);
+    rectangle(bar.x, bar.z, bar.width, bar.depth, '#8eac9f');
+    rectangle(bar.x, bar.z, bar.width - 1.21, bar.depth - 1.21, '#313544');
+    rectangle(bar.x, bar.z, 4.5, 1.04, '#97705d');
+    for (const side of barSides) {
+      const { normalX: dx, normalZ: dz, offset, direction } = side;
+      const reach = (dx ? bar.width : bar.depth) / 2;
+      const wx = bar.x + dz * offset + dx * (reach - 1.03);
+      const wz = bar.z + dx * offset + dz * (reach - 1.03);
+      disc(wx, wz, .28, '#ddad8f');
+      const elapsed = time - service.started;
+      const active = direction === service.side && elapsed < barServingTime + 2;
+      const move = reduceMotion.matches ? 0 : .13 * Math.sin(time * (active ? 9 : 3.6));
+      disc(wx + dx * (.48 + move), wz + dz * (.48 + move), .15, '#ffe1ad');
     }
 
     for (const [i, zone] of venues.entries()) {

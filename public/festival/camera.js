@@ -1,4 +1,4 @@
-import { venues, sideStands } from './layout.js';
+import { festivalBar, venues, sideStands } from './layout.js';
 import { limitPaintElevation } from './paintball.js';
 import { backstageSolids } from './backstage-layout.js';
 import { parkingSolids } from './parking-layout.js';
@@ -21,6 +21,7 @@ function cameraObstacles(THREE) {
       add(x + side * (width / 2 - .18), z + end * (depth / 2 - .18), .19, .19, 3);
     }
   }
+  add(festivalBar.x, festivalBar.z, festivalBar.width, festivalBar.depth, 1.24);
   add(-33, -17.8, 17.6, 6.4, 14);
   add(0, 41.42, 13, .74, 5.54, 4.30);
   for (const x of [-6, 6]) add(x, 41, 1.55, 1.28, 4.88);

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { benches, hiddenAreaAt, lanterns, sideStands, trees, venues, visibleInArea } from './layout.js';
+import { barServingTime, barSides, benches, festivalBar, hiddenAreaAt, lanterns, sideStands, trees, venues, visibleInArea } from './layout.js';
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
@@ -42,7 +42,7 @@ function makeTexture(width, height, paint) {
   return texture;
 }
 
-export function createWorld(container, reduceMotion, paintball) {
+export function createWorld(container, reduceMotion, paintball, service) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(dark, 0);
@@ -405,6 +405,87 @@ export function createWorld(container, reduceMotion, paintball) {
   }
   sideStands.forEach(market);
 
+  function addBar() {
+    const { x, z, width, depth } = festivalBar;
+    const shell = '#2c393f', wood = '#826455', edge = '#282833', accent = '#9ce6cc', copper = '#e3b46c';
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(width + 1.5, depth + 1.5), makeDeckMaterial(THREE, width, depth));
+    floor.rotation.x = -halfPi;
+    floor.position.set(x, .053, z);
+    floor.receiveShadow = true;
+    scene.add(floor);
+    floorSpot('#19252d', x, z, width + 4, depth + 3, .58);
+    for (const sideX of [-1, 1]) for (const sideZ of [-1, 1]) {
+      const px = x + sideX * (width / 2 - .24), pz = z + sideZ * (depth / 2 - .24);
+      box(edge, px, 1.55, pz, .22, 3.10, .22);
+      box(wood, px, 1.81, pz, .26, 1.09, .26);
+      box(copper, px, 2.65, pz, .24, .10, .24, true);
+    }
+    box(edge, x, .60, z, 4.7, 1.05, 1.04);
+    box(wood, x, 1.15, z, 4.94, .14, 1.19);
+    for (const side of [-1, 1]) for (const offset of [-1.45, -.48, .48, 1.45]) {
+      box('#657481', x + offset, .62, z + side * .527, .85, .68, .048);
+      box('#bbb1a1', x + offset, .83, z + side * .563, .29, .041, .031);
+    }
+    for (let n = 0; n < 14; n++) {
+      const tint = ['#905f47', '#6fb09b', '#ab6687', '#e2ae5e'][n % 4];
+      const bx = x - 1.96 + Math.floor(n / 2) * .43;
+      const bz = z + (n % 2 ? .22 : -.24);
+      const height = .29 + (n % 3) * .075;
+      prop(tube, tint, bx, 1.22 + height / 2, bz, .19, height, .19);
+      prop(tube, tint, bx, 1.26 + height, bz, .082, .12, .082);
+      prop(tube, '#e5d9be', bx, 1.29 + height, bz, .088, .034, .088, 0, 0, true);
+    }
+    const staff = [], drinks = [];
+    for (const [index, side] of barSides.entries()) {
+      const { direction, heading, normalX: dx, normalZ: dz, offset } = side;
+      const reach = (dx ? width : depth) / 2;
+      const span = dx ? depth : width;
+      const tx = dz, tz = dx;
+      const at = (across, out) => [x + tx * across + dx * out, z + tz * across + dz * out];
+      const rail = (tint, y, across, out, span, tall, thick, light = false) => {
+        const [px, pz] = at(across, out);
+        box(tint, px, y, pz, dx ? thick : span, tall, dx ? span : thick, light);
+      };
+      rail(shell, .56, 0, reach - .38, span - .23, 1.0, .65);
+      rail('#302c40', .20, 0, reach - .033, span - .57, .19, .045);
+      for (let across = -span / 2 + .35; across < span / 2 - .3; across += .47) {
+        rail('#52605d', .63, across, reach - .029, .06, .64, .035);
+      }
+      rail(wood, 1.124, 0, reach - .32, span - .04, .19, .72);
+      rail(accent, .991, 0, reach + .024, span - .43, .036, .018, true);
+      rail(edge, 2.98, 0, reach - .20, span, .22, .39);
+      rail('#415358', 2.81, 0, reach - .39, span -.20, .10, .85);
+      for (const across of [-span * .32, span * .32]) rail(copper, 2.73, across, reach - .11, .3, .065, .19, true);
+      const [sx, sz] = at(0, reach + .018);
+      sign('BAR', sx, 3.13, sz, 1.53, .51, '#d5f6d8', '#26363e', false, heading);
+      const [ax, az] = at(offset, reach - 1.025);
+      staff.push({ x: ax, y: .054, z: az, heading, size: 2.28 + index * .044, outfit: [3, 6, 2, 5][index],
+        phase: index * 1.36, barSide: direction, barService: service });
+      for (const across of [offset - .46, offset + .39]) {
+        const [px, pz] = at(across, reach - .29);
+        prop(tube, '#d9d7c0', px, 1.33, pz, .19, .22, .19);
+        prop(tube, '#d3aa68', px, 1.43, pz, .16, .035, .16);
+      }
+      const [cx, cz] = at(offset, reach - .16);
+      const glass = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: '#ffe0a2' }));
+      glass.position.set(cx, 1.36, cz);
+      glass.scale.set(.235, .258, .235);
+      glass.visible = false;
+      scene.add(glass);
+      drinks.push([direction, glass]);
+    }
+    const lantern = new THREE.PointLight('#ffcf94', 67, 10, 2);
+    lantern.position.set(x, 3.4, z);
+    scene.add(lantern);
+    return { staff, update(time) {
+      const elapsed = time - service.started;
+      for (const [direction, drink] of drinks) {
+        drink.visible = service.side === direction && elapsed >= barServingTime && elapsed < barServingTime + 2;
+      }
+    } };
+  }
+  const bar = addBar();
+
   for (const x of [-6, 6]) {
     tower(x, 41.42, 4.88, '#ccea95');
     floorSpot(pink, x, 39.3, 4.3, 4.9, .16, true);
@@ -592,7 +673,7 @@ export function createWorld(container, reduceMotion, paintball) {
 
   const animateStage = addStageArt(THREE, scene, venues, reduceMotion);
   const animateScenery = addScenery(THREE, scene, reduceMotion);
-  const animateCharacters = addCharacters(THREE, scene, reduceMotion, paintball.walkers);
+  const animateCharacters = addCharacters(THREE, scene, reduceMotion, paintball.walkers, bar.staff);
   const animatePaintball = addPaintballEffects(THREE, scene, paintball, reduceMotion);
   const updateBackstage = addBackstage(THREE, scene, evergreen);
   const updateParking = addParking(THREE, scene, evergreen);
@@ -621,11 +702,12 @@ export function createWorld(container, reduceMotion, paintball) {
   function frame(player, elapsed, time, marked, nearby) {
     rig.update(player, elapsed);
     const backstageChanged = updateBackstage(player, rig.overview, paintball.manager, reduceMotion);
-    const parkingChanged = updateParking(player, rig.overview, time, reduceMotion);
+    const parkingChanged = updateParking(player, rig.overview, paintball.tourManager);
     const privatePosition = hiddenAreaAt(player.x, player.z);
     const visibleArea = rig.overview ? null : privatePosition;
     playerModels.visible = !rig.overview || !privatePosition;
     animateCharacters(player, elapsed, time, rig.overview);
+    bar.update(time);
     animatePlayer(player, elapsed, time, rig.overview, reduceMotion);
     animatePaintball(visibleArea);
     const marker = paintball.pickup;
