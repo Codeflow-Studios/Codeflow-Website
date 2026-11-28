@@ -1,5 +1,6 @@
 import { backstageSolids, inBackstage, onBackstageGround } from './backstage-layout.js';
 import { inParking, onParkingGround, parkingSolids } from './parking-layout.js';
+import { inVip, onVipGround, vipRailCollision } from './vip-layout.js';
 
 export const grounds = { minX: -51, maxX: 51, minZ: -43, maxZ: 43 };
 export const entrance = { x: -1.2, z: 26 };
@@ -101,11 +102,13 @@ export const solids = [
   bounds(-6, 41, 1.25, 1.25, 4.88), bounds(6, 41, 1.25, 1.25, 4.88),
   ...backstageSolids,
   ...parkingSolids,
+  ...vipRailCollision,
 ];
 
 export function hiddenAreaAt(x, z) {
   if (inBackstage(x, z)) return 'backstage';
   if (inParking(x, z)) return 'parking';
+  if (inVip(x, z)) return 'vip';
   return null;
 }
 
@@ -118,7 +121,7 @@ export function canWalk(x, z, allowHiddenAreas = false) {
   const radius = 0.62;
   const insideFestival = x > grounds.minX + radius && x < grounds.maxX - radius &&
     z > grounds.minZ + radius && z < grounds.maxZ - radius;
-  if (!insideFestival && (!allowHiddenAreas || !(onBackstageGround(x, z) || onParkingGround(x, z)))) return false;
+  if (!insideFestival && (!allowHiddenAreas || !(onBackstageGround(x, z) || onParkingGround(x, z) || onVipGround(x, z)))) return false;
   return !solids.some(({ left, right, back, front }) =>
       x + radius > left && x - radius < right && z + radius > back && z - radius < front);
 }

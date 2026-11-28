@@ -201,12 +201,12 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
         hips[0].rotation.set(0, 0, -.09);
         hips[1].rotation.set(0, 0, .09);
       }
-      if (actor.route) {
+      if (actor.route || actor.strolling) {
         root.position.set(actor.x, actor.y, actor.z);
         root.rotation.set(0, actor.heading, 0);
         const gait = Math.sin(time * actor.pace * 5.2 + actor.phase) *
           (actor.walking && !reduceMotion ? .54 : 0);
-        const reaction = actor.react / .42;
+        const reaction = (actor.react || 0) / .42;
         chest.rotation.set(-reaction * .32, 0, reaction * .12);
         body.position.y = .48 + Math.abs(gait) * .034;
         for (let k = 0; k < 2; k++) {
@@ -216,7 +216,7 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
           shoulders[k].rotation.set(-sign * gait - reaction * .38, 0, sign * (.15 + reaction * 1.3));
           elbows[k].rotation.set(-.33 - reaction * .67, 0, 0);
         }
-        const fall = actor.downed ? Math.min(1, actor.fall * 3) : actor.fall;
+        const fall = actor.downed ? Math.min(1, actor.fall * 3) : (actor.fall || 0);
         const weight = reduceMotion ? Number(actor.downed) : THREE.MathUtils.smootherstep(fall, 0, 1);
         if (actor.doll && weight > 0) poseRagdoll(rig, weight);
         const fade = Math.min(1, actor.paintTime);

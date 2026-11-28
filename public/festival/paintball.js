@@ -2,6 +2,7 @@ import { canWalk, entrance, hiddenAreaAt, solids } from './layout.js';
 import { dropWalker, stepRagdoll } from './ragdoll.js';
 import { managerSeat } from './backstage-layout.js';
 import { createTourManager } from './tour-manager-motion.js';
+import { bookingAgent as agentPosition, hitsVipFloor, vipDeck, vipFloorHeight } from './vip-layout.js';
 
 const routes = [
   [[-4, 16], [4, 16], [4, 21], [-4, 21]],
@@ -46,7 +47,7 @@ function launch(player, heading, elevation) {
   const height = markerGrip.y + markerTip.y * forward + markerTip.z * raised;
   return {
     originX: player.x + markerGrip.x * dz + length * dx,
-    originY: .024 + player.jumpHeight + height,
+    originY: .024 + vipFloorHeight(player.x, player.z) + player.jumpHeight + height,
     originZ: player.z - markerGrip.x * dx + length * dz,
     vx: dx * forward * speed, vy: raised * speed, vz: dz * forward * speed,
     area: hiddenAreaAt(player.x, player.z),
@@ -64,9 +65,10 @@ export function paintTrailStart(ball, point) {
   return placeBall(ball, Math.max(0, ball.age - .094), point);
 }
 
-function hitsScenery({ x, y, z }) {
-  return y < .08 || solids.some(({ left, right, back, front, top }) =>
-    y < top && x > left && x < right && z > back && z < front);
+function hitsScenery(point) {
+  const { x, y, z } = point;
+  return y < .08 || hitsVipFloor(point) || solids.some(({ left, right, back, front, bottom = 0, top }) =>
+    y >= bottom && y < top && x > left && x < right && z > back && z < front);
 }
 
 function hitWalker({ x, y, z }, walkers) {
@@ -79,6 +81,13 @@ function hitManager({ x, y, z, area }) {
   if (area !== 'backstage' || y <= .84 || y >= 2.56) return false;
   const radius = y < 2.12 ? .48 : .29;
   return ((x - managerSeat.x) / radius) ** 2 + ((z - managerSeat.z - .15) / .46) ** 2 < 1;
+}
+
+function hitBookingAgent({ x, y, z, area }) {
+  const height = y - vipDeck.height;
+  if (area !== 'vip' || height <= .16 || height >= 2.36) return false;
+  const width = height > 1.75 ? .32 : .44;
+  return ((x - agentPosition.x) / width) ** 2 + ((z - agentPosition.z) / .36) ** 2 < 1;
 }
 
 export function createPaintball(onHit, reduceMotion = false) {
@@ -94,12 +103,14 @@ export function createPaintball(onHit, reduceMotion = false) {
   const flashes = [];
   const manager = { react: 0, paintTime: 0, color: paintColors[0] };
   const tourManager = createTourManager(reduceMotion);
+  const bookingAgent = { react: 0, paintTime: 0, color: paintColors[0] };
   const pickup = { ...paintballPickup, dropped: false, heading: -.85 };
   let cooldown = 0, fired = 0, hits = 0, timeSinceShot = Infinity;
 
   function targetAt(trace, travelTime = 0) {
     if (hitManager(trace)) return manager;
     if (tourManager.contains(trace, travelTime)) return tourManager;
+    if (hitBookingAgent(trace)) return bookingAgent;
     return hitWalker(trace, walkers);
   }
 
@@ -133,7 +144,7 @@ export function createPaintball(onHit, reduceMotion = false) {
     const scatter = Math.random();
     capsules.push({
       x: player.x + sideX * .54 + Math.sin(heading) * markerGrip.z,
-      y: markerGrip.y + player.jumpHeight, z: player.z + sideZ * .54 + Math.cos(heading) * markerGrip.z,
+      y: markerGrip.y + vipFloorHeight(player.x, player.z) + player.jumpHeight, z: player.z + sideZ * .54 + Math.cos(heading) * markerGrip.z,
       vx: sideX * (1.45 + scatter * .8), vy: .68 + scatter * .6, vz: sideZ * (1.45 + scatter * .8),
       rotation: heading + scatter, spin: 6 + scatter * 5, age: 0, color: ball.color, grounded: false,
     });
@@ -151,8 +162,10 @@ export function createPaintball(onHit, reduceMotion = false) {
     player.markerKick = recoil < 9 ? recoil * Math.exp(1 - recoil) : 0;
     if (firing) fire(player, heading, elevation);
     tourManager.update(dt);
-    manager.react = Math.max(0, manager.react - dt);
-    manager.paintTime = Math.max(0, manager.paintTime - dt);
+    for (const stillActor of [manager, bookingAgent]) {
+      stillActor.react = Math.max(0, stillActor.react - dt);
+      stillActor.paintTime = Math.max(0, stillActor.paintTime - dt);
+    }
     for (const walker of walkers) {
       walker.paintTime = Math.max(0, walker.paintTime - dt);
       walker.react = Math.max(0, walker.react - dt);
@@ -207,8 +220,8 @@ export function createPaintball(onHit, reduceMotion = false) {
             } else {
               target.color = ball.color;
               target.paintTime = 6;
-              if (target === manager) {
-                manager.react = managerReactionTime;
+              if (target === manager || target === bookingAgent) {
+                target.react = managerReactionTime;
               } else if (++target.hits >= hitsToFall) {
                 target.downed = true;
                 target.doll = dropWalker(target, ball);
@@ -245,14 +258,16 @@ export function createPaintball(onHit, reduceMotion = false) {
       if (capsule.grounded) continue;
       capsule.rotation += capsule.spin * dt;
       capsule.vy -= 9.2 * dt;
+      const floor = vipFloorHeight(capsule.x, capsule.z);
+      const landing = capsule.y >= floor - .016 ? floor + .075 : .075;
       capsule.y += capsule.vy * dt;
       const nextX = capsule.x + capsule.vx * dt, nextZ = capsule.z + capsule.vz * dt;
       if (hitsScenery({ x: nextX, y: Math.max(.08, capsule.y), z: capsule.z })) capsule.vx *= -.43;
       else capsule.x = nextX;
       if (hitsScenery({ x: capsule.x, y: Math.max(.08, capsule.y), z: nextZ })) capsule.vz *= -.43;
       else capsule.z = nextZ;
-      if (capsule.y <= .075) {
-        capsule.y = .075;
+      if (capsule.y <= landing) {
+        capsule.y = landing;
         if (capsule.vy > -1.1) capsule.grounded = true;
         else {
           capsule.vy *= -.36;
@@ -264,5 +279,5 @@ export function createPaintball(onHit, reduceMotion = false) {
     }
   }
 
-  return { walkers, balls, bursts, capsules, flashes, manager, tourManager, pickup, update, preview };
+  return { walkers, balls, bursts, capsules, flashes, manager, tourManager, bookingAgent, pickup, update, preview };
 }

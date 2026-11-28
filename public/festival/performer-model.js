@@ -1,5 +1,6 @@
 import { addArtistHead } from './artist-head.js';
 import { markerGrip, markerTip } from './paintball.js';
+import { vipFloorHeight } from './vip-layout.js';
 
 const supportGrip = { x: .10, y: -.005, z: .22 };
 
@@ -512,7 +513,7 @@ export function createPerformer(THREE, scene, pickupGroup) {
     if (!overview || player.markerKick > .66) facing = player.heading;
     const delta=player.heading-facing;
     facing+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-18*dt));
-    model.root.position.set(player.x,.024+(player.jumpHeight || 0),player.z);
+    model.root.position.set(player.x,.024+vipFloorHeight(player.x,player.z)+(player.jumpHeight || 0),player.z);
     const airborne=reduceMotion?0:(player.liftPose || 0);
     const compression=reduceMotion?0:(player.crouch || 0);
     model.root.rotation.y=facing;

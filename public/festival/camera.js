@@ -2,6 +2,7 @@ import { festivalBar, venues, sideStands } from './layout.js';
 import { limitPaintElevation } from './paintball.js';
 import { backstageSolids } from './backstage-layout.js';
 import { parkingSolids } from './parking-layout.js';
+import { vipFloorHeight, vipRailCollision } from './vip-layout.js';
 
 function cameraObstacles(THREE) {
   const obstacles = [];
@@ -27,6 +28,10 @@ function cameraObstacles(THREE) {
   for (const x of [-6, 6]) add(x, 41, 1.55, 1.28, 4.88);
   for (const { left, right, back, front, top } of [...backstageSolids, ...parkingSolids]) {
     add((left + right) / 2, (back + front) / 2, right - left, front - back, top);
+  }
+  // The panoramic leuning only obstructs the camera above the VIP floor.
+  for (const { left, right, back, front, bottom, top } of vipRailCollision.filter(box => box.bottom > 0)) {
+    add((left + right) / 2, (back + front) / 2, right - left, front - back, top, bottom);
   }
   return obstacles;
 }
@@ -121,7 +126,8 @@ export function createCameraRig(THREE, container, reduceMotion) {
     const distance = (camera.aspect < .9 ? 5.7 : 5.35) * viewZoom;
     const shoulder = Math.min(distance * .25, 1.30);
     const slope = Math.tan(viewElevation);
-    const pivotHeight = 1.74 + player.jumpHeight * .65;
+    const floor = vipFloorHeight(player.x, player.z);
+    const pivotHeight = floor + 1.74 + player.jumpHeight * .65;
     desiredPosition.set(focus.x + dx * distance + dz * shoulder,
       pivotHeight + .78 - Math.sin(viewElevation) * .53, focus.z + dz * distance - dx * shoulder);
     // Test camera clearance from the player before it swings past scenery.
@@ -154,7 +160,7 @@ export function createCameraRig(THREE, container, reduceMotion) {
       camera.updateProjectionMatrix();
     }
     const lookAhead = THREE.MathUtils.lerp(7.8, 3.4, confined);
-    const aimHeight = 1.56 + player.jumpHeight + lookAhead * slope;
+    const aimHeight = floor + 1.56 + player.jumpHeight + lookAhead * slope;
     const aimOffset = .36 * (1 - confined);
     aim.set(focus.x - dx * lookAhead + dz * aimOffset, aimHeight,
       focus.z - dz * lookAhead - dx * aimOffset);

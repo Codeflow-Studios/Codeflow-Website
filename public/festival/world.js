@@ -18,6 +18,8 @@ import { onBackstageGround, rearGate } from './backstage-layout.js';
 import { addBackstage } from './backstage.js';
 import { onParkingGround, parkingGate } from './parking-layout.js';
 import { addParking } from './parking.js';
+import { addVip } from './vip.js';
+import { onVipGround, vipFloorHeight, vipGate } from './vip-layout.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -303,7 +305,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     if (Math.abs(x) < 9 && z > 40) continue;
     const size = 3.8 + random() * 9, variant = random();
     if (x > 3 && x < 42 && z < -43 && z > -72) continue;
-    if (onParkingGround(x, z, size * .5)) continue;
+    if (onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .43)) continue;
     pine(x, z, size, variant);
   }
   for (let i = 0; i < 42; i++) {
@@ -311,7 +313,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     const z = -49 + random() * 105;
     if (Math.abs(x) <= 50 && z > -43 && z < 43) continue;
     const size = 1 + random() * 3, variant = random() * tau;
-    if (onBackstageGround(x, z) || onParkingGround(x, z, size * .5)) continue;
+    if (onBackstageGround(x, z) || onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .48)) continue;
     prop(rock, '#3c4e52', x, .35, z, size, 1.2, 1.4, variant);
   }
 
@@ -329,7 +331,9 @@ export function createWorld(container, reduceMotion, paintball, service) {
 
   railing(-51, -43, rearGate.left, -43, '#65797b', 15);
   railing(rearGate.right, -43, 51, -43, '#65797b', 10);
-  for (const x of [-51, 51]) railing(x, -43, x, 43, '#65797b', 22);
+  railing(51, -43, 51, 43, '#65797b', 22);
+  railing(-51, -43, -51, vipGate.north, '#65797b', 21);
+  railing(-51, vipGate.south, -51, 43, '#65797b', 1);
   railing(-51, 43, parkingGate.left, 43, '#7b827e', 12);
   prop(post, '#424b54', parkingGate.right, .89, 43, .21, 1.78, .21);
   prop(post, '#b9be91', parkingGate.right, 1.82, 43, .27, .09, .27, 0, 0, true);
@@ -677,6 +681,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
   const animatePaintball = addPaintballEffects(THREE, scene, paintball, reduceMotion);
   const updateBackstage = addBackstage(THREE, scene, evergreen);
   const updateParking = addParking(THREE, scene, evergreen);
+  const updateVip = addVip(THREE, scene, evergreen, reduceMotion);
   const pickup = new THREE.Group();
   pickup.scale.setScalar(1.24);
   scene.add(pickup);
@@ -703,6 +708,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     rig.update(player, elapsed);
     const backstageChanged = updateBackstage(player, rig.overview, paintball.manager, reduceMotion);
     const parkingChanged = updateParking(player, rig.overview, paintball.tourManager);
+    const vipChanged = updateVip(player, rig.overview, time, elapsed, paintball.bookingAgent);
     const privatePosition = hiddenAreaAt(player.x, player.z);
     const visibleArea = rig.overview ? null : privatePosition;
     playerModels.visible = !rig.overview || !privatePosition;
@@ -714,10 +720,11 @@ export function createWorld(container, reduceMotion, paintball, service) {
     const canSeePickup = visibleInArea(marker.x, marker.z, visibleArea);
     pickup.visible = pickupGlow.visible = Boolean(player.artist) && !player.hasPaintball && canSeePickup;
     if (pickup.visible) {
-      pickup.position.set(marker.x, marker.dropped ? .26 : paintballHover(time, reduceMotion), marker.z);
+      const floor = vipFloorHeight(marker.x, marker.z);
+      pickup.position.set(marker.x, floor + (marker.dropped ? .26 : paintballHover(time, reduceMotion)), marker.z);
       pickup.rotation.set(marker.dropped ? 0 : -.13, marker.dropped || reduceMotion ? marker.heading : time * .93,
         marker.dropped ? Math.PI / 2 : .06);
-      pickupGlow.position.set(marker.x, .048, marker.z);
+      pickupGlow.position.set(marker.x, floor + .048, marker.z);
     }
     animateAtmosphere(time);
     animateScenery(time);
@@ -731,7 +738,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     }
     animateLights(reduceMotion ? 0 : time, player);
     animateGroundLight(reduceMotion ? 0 : time);
-    if (backstageChanged || parkingChanged || time - lastShadow >= 1 / 18) {
+    if (backstageChanged || parkingChanged || vipChanged || time - lastShadow >= 1 / 18) {
       renderer.shadowMap.needsUpdate = true;
       lastShadow = time;
     }

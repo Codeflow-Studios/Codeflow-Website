@@ -298,6 +298,10 @@ export function createFlatWalkerSprites(walkers) {
   return { sprites, palettes, width: W, height: H };
 }
 
+export function addVipCharacters(THREE, group, actors, reduceMotion) {
+  return createCrowd(THREE, group, actors, outfits, skinTones, reduceMotion);
+}
+
 export function addCharacters(THREE, scene, reduceMotion, walkers, bartenders) {
   const audience = createAudience();
   const actors = [...audience, ...walkers, ...bartenders];
