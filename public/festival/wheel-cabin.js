@@ -2,7 +2,8 @@ import { createPerformerModels } from './performer-model.js';
 import { foregroundPortrait } from './portrait.js';
 
 const contactAt = .19;
-const actionDuration = .51;
+const counterContactAt = .58;
+const actionDuration = 1.02;
 
 export function createWheelCabin(THREE, reduceMotion, loading) {
   const scene = new THREE.Scene();
@@ -116,12 +117,14 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
   const jacket = '#3c4659', cuff = '#292e3c', skin = '#cc9377', hair = '#332733';
   const slacks = '#34384d';
   oval(digital, slacks, 0, .60, .07, .29, .15, .20);
-  const torso = oval(digital, jacket, 0, 1.02, .16, .30, .405, .185);
+  const lean = joint(digital, 0, .60, .07);
+  const torsoRig = joint(lean, 0, -.60, -.07);
+  const torso = oval(torsoRig, jacket, 0, 1.02, .16, .30, .405, .185);
   torso.rotation.x = .31;
-  const collar = oval(digital, cuff, 0, 1.32, .265, .17, .091, .151);
+  const collar = oval(torsoRig, cuff, 0, 1.32, .265, .17, .091, .151);
   collar.rotation.x = .31;
-  link(digital, '#566377', [0, .79, .33], [0, 1.28, .414], .019);
-  const head = joint(digital, 0, 1.39, .275);
+  link(torsoRig, '#566377', [0, .79, .33], [0, 1.28, .414], .019);
+  const head = joint(torsoRig, 0, 1.39, .275);
   head.name = 'Head of Digital head';
   oval(head, skin, -.025, .026, .024, .117, .116, .106);
   const faceModel = joint(head, 0, 0, 0);
@@ -178,13 +181,16 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
   box(lid, '#8fa8bd', .026, .183, 0, .01, .062, .066).rotation.x = Math.PI / 4;
 
   const hands = [-1, 1].map(side => {
-    const shoulder = [side * .236, 1.22, .19];
-    const elbow = [side * .235, .935, .30];
-    link(digital, jacket, shoulder, elbow, .099);
-    oval(digital, jacket, ...elbow, .102, .104, .101);
-    link(digital, jacket, elbow, [side * .158, .94, .495], .075);
-    link(digital, cuff, [side * .159, .94, .468], [side * .15, .94, .515], .075);
-    const wrist = joint(digital, side * .143, .94, .545);
+    const shoulder = joint(torsoRig, side * .236, 1.22, .19);
+    const shoulderToElbow = new THREE.Vector3(side * .235, .935, .30).sub(shoulder.position);
+    const elbow = joint(shoulder, ...shoulderToElbow.toArray());
+    const wrist = joint(torsoRig, side * .143, .94, .545);
+    const elbowToWrist = wrist.position.clone().sub(shoulder.position).sub(elbow.position);
+    link(shoulder, jacket, [0, 0, 0], shoulderToElbow.toArray(), .099);
+    oval(elbow, jacket, 0, 0, 0, .102, .104, .101);
+    link(elbow, jacket, [0, 0, 0], elbowToWrist.clone().multiplyScalar(.88).toArray(), .075);
+    link(elbow, cuff, elbowToWrist.clone().multiplyScalar(.72).toArray(),
+      elbowToWrist.clone().multiplyScalar(.93).toArray(), .075);
     oval(wrist, skin, 0, 0, .023, .063, .027, .071);
     oval(wrist, skin, -side * .058, -.009, .046, .019, .018, .041);
     const fingers = [-.039, -.013, .013, .039].map((x, i) => {
@@ -192,8 +198,9 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
       oval(finger, skin, 0, -.005, .032, .015, .016, .044 - Math.abs(i - 1.4) * .007);
       return finger;
     });
-    return { side, wrist, fingers };
+    return { side, shoulder, elbow, wrist, fingers, elbowToWrist };
   });
+  hands[0].wrist.name = 'Head of Digital striking wrist';
 
   const artists = createPerformerModels(THREE, cabin, false, null, loading);
   for (const [name, model] of Object.entries(artists)) {
@@ -217,23 +224,28 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
   const upper = new THREE.Vector3(), lower = new THREE.Vector3(), axis = new THREE.Vector3();
   const inverse = new THREE.Quaternion();
   const palm = new THREE.Vector3(0, -.375, .06);
-  function poseHand(model, x, y, z) {
-    const { shoulder, elbow } = model.arms[1];
-    model.chest.worldToLocal(cabin.localToWorld(handTarget.set(x, y, z)));
+  function poseArm(shoulder, elbow, elbowToHand, bendX, bendY, bendZ) {
     ray.subVectors(handTarget, shoulder.position);
-    const upperArm = elbow.position.length(), forearm = palm.length();
+    const upperArm = elbow.position.length(), forearm = elbowToHand.length();
     const reach = THREE.MathUtils.clamp(ray.length(), .05, upperArm + forearm - .001);
     ray.normalize();
-    bend.set(.78, -.65, -.30).addScaledVector(ray, -bend.dot(ray)).normalize();
+    bend.set(bendX, bendY, bendZ).addScaledVector(ray, -bend.dot(ray)).normalize();
     const along = (reach * reach + upperArm * upperArm - forearm * forearm) / (2 * reach);
     upper.copy(ray).multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, upperArm * upperArm - along * along)));
     lower.copy(ray).multiplyScalar(reach).sub(upper);
     shoulder.quaternion.setFromUnitVectors(axis.copy(elbow.position).normalize(), upper.normalize());
     lower.applyQuaternion(inverse.copy(shoulder.quaternion).invert()).normalize();
-    elbow.quaternion.setFromUnitVectors(axis.copy(palm).normalize(), lower);
+    elbow.quaternion.setFromUnitVectors(axis.copy(elbowToHand).normalize(), lower);
+  }
+  function poseHand(model, x, y, z) {
+    const { shoulder, elbow } = model.arms[1];
+    model.chest.worldToLocal(cabin.localToWorld(handTarget.set(x, y, z)));
+    poseArm(shoulder, elbow, palm, .78, -.65, -.30);
   }
 
-  let selected, time, started, pendingActions, strikesLaptop, struck, hits, looseAt;
+  const cheek = new THREE.Vector3();
+  const armEnd = new THREE.Vector3();
+  let selected, time, started, pendingActions, strikesLaptop, struck, countered, hits, looseAt;
   let audio, impactNoise;
   function unlockSound() {
     try {
@@ -281,6 +293,7 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
     pendingActions = 0;
     strikesLaptop = false;
     struck = false;
+    countered = false;
     hits = 0;
     looseAt = Infinity;
     laptop.visible = true;
@@ -294,41 +307,68 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
   }
 
   function update(dt) {
-    // Preserve the windup and the impact frame even on slower devices.
-    time += Math.min(dt, .065);
+    // Show each contact pose even when a slow frame would skip across it.
+    const nextFrame = time + Math.min(dt, .065);
+    const nextImpact = started + (struck ? counterContactAt : contactAt);
+    time = Number.isFinite(started) && !countered ? Math.min(nextFrame, nextImpact) : nextFrame;
     if (pendingActions > 0 && time - started >= actionDuration) {
       pendingActions--;
       started = time;
       struck = false;
+      countered = false;
       strikesLaptop = hits === 3;
     }
     const age = time - started;
-    if (!struck && age >= contactAt && age <= actionDuration) {
+    if (!struck && time >= started + contactAt && age <= actionDuration) {
       struck = true;
       hits++;
       thump();
       if (strikesLaptop) looseAt = time;
     }
+    if (struck && !countered && time >= started + counterContactAt) {
+      countered = true;
+      thump();
+    }
     const winding = smoothstep(age, 0, .094) * (1 - smoothstep(age, .094, .163));
-    const striking = smoothstep(age, .094, contactAt) * (1 - smoothstep(age, .23, actionDuration));
+    const striking = smoothstep(age, .094, contactAt) * (1 - smoothstep(age, .23, .44));
     const reaction = struck ? (1 - smoothstep(age, contactAt, .34)) : 0;
+    const raise = smoothstep(age, .29, .44) * (1 - smoothstep(age, .44, counterContactAt));
+    const swing = smoothstep(age, .43, counterContactAt) * (1 - smoothstep(age, .62, .97));
+    const recoil = countered ? smoothstep(age, counterContactAt, .64) * (1 - smoothstep(age, .64, .87)) : 0;
     pivot.rotation.set(0, 0, reduceMotion ? 0 : .041 * Math.sin(time * 1.65));
-    selected.root.position.x = .97 + winding * .06 - striking * .42;
-    selected.chest.rotation.set(.09 - winding * .15 + striking * .53, -.05 + winding * .36 - striking * .12, -.17 + .17 * striking);
+    selected.root.position.x = .97 + winding * .06 - striking * .42 - swing * .19 + recoil * .08;
+    selected.chest.rotation.set(.09 - winding * .15 + striking * .53 + swing * .35 - recoil * .13,
+      -.05 + winding * .36 - striking * .12, -.17 + .17 * striking - recoil * .10);
     poseHand(selected,
       .83 + winding * .23 - striking * (strikesLaptop ? .95 : 1.16),
       .69 + winding * .65 + striking * (strikesLaptop ? .38 : .93),
       .97 + winding * .04 - striking * (strikesLaptop ? .78 : .86));
-    head.rotation.set(.29 - .56 * reaction, -.033 + .32 * reaction, .16 * reaction);
+    digital.position.x = -.90 + swing * .22;
+    lean.position.z = .07 + swing * .11;
+    lean.rotation.x = swing * .46 - reaction * .09 - raise * .11;
+    if (swing > 0) {
+      selected.head.rotation.set(.10, -.06, 0);
+      torsoRig.worldToLocal(selected.head.localToWorld(cheek.set(.11, .19, .145)));
+    }
+    selected.head.rotation.set(.10 - recoil * .46, -.06 + recoil * .38, -recoil * .31);
+    head.rotation.set(.29 - .56 * reaction - swing * .43, -.033 + .32 * reaction, .16 * reaction - swing * .10);
     positionDigitalPortrait?.(camera);
 
     const elapsed = time - looseAt;
-    for (const { side, wrist, fingers } of hands) {
+    for (const { side, shoulder, elbow, wrist, fingers, elbowToWrist } of hands) {
       const resting = smoothstep(elapsed, 0, .22);
-      wrist.position.y = .94 + (1 - resting) * .013 * Math.sin(time * 20 + side * 2) - resting * .04;
-      wrist.rotation.x = resting * .57;
+      const near = side < 0;
+      const windup = near ? raise : 0;
+      const reach = near ? swing : 0;
+      const typing = (1 - resting) * (1 - Math.max(windup, reach));
+      handTarget.set(side * (.143 + windup * .19), .94 + typing * .013 * Math.sin(time * 20 + side * 2)
+        - resting * .04 + windup * .35, .545 - windup * .38);
+      wrist.rotation.set(resting * .57 - windup * .94 - reach * .78, 0, -.30 * reach);
+      handTarget.lerp(armEnd.copy(cheek).sub(axis.set(0, 0, .072).applyEuler(wrist.rotation)), reach);
+      poseArm(shoulder, elbow, elbowToWrist, side * (.03 + windup * .65 + reach * .47), -1, -.35);
+      torsoRig.worldToLocal(elbow.localToWorld(wrist.position.copy(elbowToWrist)));
       for (let i = 0; i < fingers.length; i++) {
-        fingers[i].rotation.x = (1 - resting) * (.12 + .33 * Math.sin(time * 24 + side * 1.6 + i * 1.13));
+        fingers[i].rotation.x = typing * (.12 + .33 * Math.sin(time * 24 + side * 1.6 + i * 1.13));
       }
     }
     if (elapsed >= 0 && laptop.visible) {
