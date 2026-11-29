@@ -246,7 +246,7 @@ body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
   position: absolute;
   left: var(--wheel-label-x, 38%);
   top: var(--wheel-label-y, 70%);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) rotate(var(--wheel-label-roll, 0rad));
   padding: .25em .5em;
   border: 1px solid #80c3cb;
   background: #151523;

@@ -577,10 +577,7 @@ async function start() {
   let cabin;
   function positionCabinControls() {
     const aspect = worldElement.clientWidth / Math.max(1, worldElement.clientHeight);
-    const { actionY, labelX, labelY } = cabin.resize(aspect);
-    wheelDialog.style.setProperty('--wheel-action-y', `${actionY}%`);
-    wheelDialog.style.setProperty('--wheel-label-x', `${labelX}%`);
-    wheelDialog.style.setProperty('--wheel-label-y', `${labelY}%`);
+    wheelDialog.style.setProperty('--wheel-action-y', `${cabin.resize(aspect)}%`);
   }
   new ResizeObserver(() => {
     world.resize();
@@ -631,6 +628,10 @@ async function start() {
     }
     if (wheelDialog.open) {
       world.frameWheelCabin(elapsed);
+      const label = cabin.projectLabel();
+      wheelDialog.style.setProperty('--wheel-label-x', `${label.x}%`);
+      wheelDialog.style.setProperty('--wheel-label-y', `${label.y}%`);
+      wheelDialog.style.setProperty('--wheel-label-roll', `${label.roll}rad`);
     } else if (!gameDialog.open) {
       updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);

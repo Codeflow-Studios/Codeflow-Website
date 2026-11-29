@@ -122,7 +122,7 @@ export function createWheelCabin(THREE, reduceMotion) {
   link(digital, '#566377', [0, .79, .33], [0, 1.28, .414], .019);
   const head = joint(digital, 0, 1.39, .275);
   head.name = 'Head of Digital head';
-  oval(head, skin, 0, .04, 0, .101, .136, .100);
+  oval(head, skin, -.025, .026, .024, .117, .116, .106);
   const faceModel = joint(head, 0, 0, 0);
   oval(faceModel, skin, 0, .23, .055, .183, .222, .167);
   oval(faceModel, '#bc816c', 0, .129, .105, .145, .123, .134);
@@ -146,7 +146,7 @@ export function createWheelCabin(THREE, reduceMotion) {
     const portrait = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
       new THREE.MeshBasicMaterial({ map: texture, alphaTest: .14, toneMapped: false }));
     portrait.name = 'Head of Digital photo';
-    portrait.position.set(-.108, .253, .018);
+    portrait.position.set(-.117, .230, .016);
     portrait.rotation.set(0, -Math.PI / 2 + .39, -.08);
     faceModel.visible = false;
     head.add(portrait);
@@ -309,7 +309,7 @@ export function createWheelCabin(THREE, reduceMotion) {
     const winding = smoothstep(age, 0, .094) * (1 - smoothstep(age, .094, .163));
     const striking = smoothstep(age, .094, contactAt) * (1 - smoothstep(age, .23, actionDuration));
     const reaction = struck ? (1 - smoothstep(age, contactAt, .34)) : 0;
-    pivot.rotation.set(0, 0, reduceMotion ? 0 : .022 * Math.sin(time * 1.65));
+    pivot.rotation.set(0, 0, reduceMotion ? 0 : .041 * Math.sin(time * 1.65));
     selected.root.position.x = .97 + winding * .06 - striking * .42;
     selected.chest.rotation.set(.09 - winding * .15 + striking * .53, -.05 + winding * .36 - striking * .12, -.17 + .17 * striking);
     poseHand(selected,
@@ -343,14 +343,18 @@ export function createWheelCabin(THREE, reduceMotion) {
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    const action = new THREE.Vector3(0, 2.66, .45).project(camera);
-    const label = new THREE.Vector3(-.63, .60, .92).project(camera);
+    return 50 * (1 - new THREE.Vector3(0, 2.66, .45).project(camera).y);
+  }
+
+  const labelAnchor = new THREE.Vector3();
+  function projectLabel() {
+    cabin.localToWorld(labelAnchor.set(-.63, .60, .92)).project(camera);
     return {
-      actionY: 50 * (1 - action.y),
-      labelX: 50 * (1 + label.x),
-      labelY: 50 * (1 - label.y),
+      x: 50 * (1 + labelAnchor.x),
+      y: 50 * (1 - labelAnchor.y),
+      roll: -pivot.rotation.z,
     };
   }
 
-  return { scene, camera, reset, slap, update, resize };
+  return { scene, camera, reset, slap, update, resize, projectLabel };
 }
