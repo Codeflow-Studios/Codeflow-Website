@@ -1,4 +1,4 @@
-import { barCounterAt, barServingTime, entrance, hiddenAreaAt, movePlayer, playerFloorHeight, venues, visibleInArea } from './layout.js';
+import { atWheelEntrance, barCounterAt, barServingTime, entrance, hiddenAreaAt, movePlayer, playerFloorHeight, venues, visibleInArea, wheelExit } from './layout.js';
 import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
@@ -9,6 +9,9 @@ const worldElement = $('world');
 const mapToggle = $('map-toggle');
 const mapContent = $('map-content');
 const gameDialog = $('game-dialog');
+const wheelDialog = $('wheel-dialog');
+const wheelBack = $('wheel-back');
+const wheelSlap = $('wheel-slap');
 const gameView = $('game-view');
 const openSeparately = $('open-separately');
 const joystick = $('joystick');
@@ -407,6 +410,13 @@ window.addEventListener('pointercancel', releasePaintPointer);
 window.addEventListener('keydown', event => {
   if (enteringGame || gameDialog.open || artistDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
+  if (wheelDialog.open) {
+    if (key === 'e' || key === 'b') {
+      event.preventDefault();
+      if (!event.repeat) (key === 'e' ? wheelBack : wheelSlap).click();
+    }
+    return;
+  }
   if (event.code === 'Space' || key === ' ') {
     if (event.target?.closest?.('button,a,input,textarea,select,[contenteditable=true]')) return;
     event.preventDefault();
@@ -564,18 +574,46 @@ async function start() {
     cameraButton.addEventListener('click', toggleOverview);
     updateLookHint();
   }
-  new ResizeObserver(() => world.resize()).observe(worldElement);
+  let cabin;
+  function positionCabinControls() {
+    const aspect = worldElement.clientWidth / Math.max(1, worldElement.clientHeight);
+    wheelDialog.style.setProperty('--wheel-action-y', `${cabin.resize(aspect)}%`);
+  }
+  new ResizeObserver(() => {
+    world.resize();
+    if (wheelDialog.open) positionCabinControls();
+  }).observe(worldElement);
+  wheelSlap.addEventListener('click', () => cabin?.slap());
+  wheelBack.addEventListener('click', () => wheelDialog.close());
+  wheelDialog.addEventListener('close', () => {
+    Object.assign(player, wheelExit);
+    clearInput();
+    worldElement.focus({ preventScroll: true });
+  });
+
+  function stepIntoWheel() {
+    rig.releaseLook();
+    clearInput();
+    Object.assign(player, { speed: 0, strafe: 0, forward: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0 });
+    cabin = world.openWheelCabin(player.artist);
+    positionCabinControls();
+    wheelDialog.showModal();
+  }
 
   function animate(now) {
     const elapsed = lastFrame ? Math.min((now - lastFrame) / 1000, .25) : 0;
     lastFrame = now;
-    if (!gameDialog.open) {
+    if (!gameDialog.open && !wheelDialog.open) {
       const steps = Math.max(1, Math.ceil(elapsed / .045));
       if (!artistDialog.open && !enteringGame) {
         for (let step = 0; step < steps; step++) {
           const dt = elapsed / steps;
           advanceJump(dt);
           walk(dt);
+          if (rig && !rig.overview && player.speed > 0 && atWheelEntrance(player.x, player.z)) {
+            stepIntoWheel();
+            break;
+          }
           adjustPaintElevation((Number(held.has('r')) - Number(held.has('v'))) * dt * 1.25);
           if (rig && !rig.overview) {
             player.heading = rig.paintHeading;
@@ -587,6 +625,10 @@ async function start() {
           paintQueued = false;
         }
       }
+    }
+    if (wheelDialog.open) {
+      world.frameWheelCabin(elapsed);
+    } else if (!gameDialog.open) {
       updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);

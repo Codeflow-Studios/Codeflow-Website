@@ -192,6 +192,57 @@ kbd { min-width: 18px; padding: 2px 4px; border: 1px solid #9c9aa4; border-botto
 #game-dialog { margin: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; background: var(--shadow); color: var(--paper); }
 #game-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 #game-dialog::backdrop { background: var(--shadow); }
+
+body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
+#wheel-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+#wheel-dialog::backdrop { background: transparent; }
+.wheel-actions {
+  position: absolute;
+  top: max(calc(59px + env(safe-area-inset-top)), var(--wheel-action-y, 22%));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.wheel-actions button {
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 2px solid #25231c;
+  background: #d4ec52;
+  color: #171615;
+  box-shadow: 0 4px 0 #131222, inset 0 0 0 2px #e4f48f;
+  font: 700 clamp(.86rem, 2.4vw, 1.06rem)/1.15 "Pixelify Sans", monospace;
+  cursor: pointer;
+}
+.wheel-actions button:is(:hover, :focus-visible) { background: #eeff93; }
+#wheel-slap { min-width: 155px; font-size: 1.15rem; }
+.wheel-actions kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.55em;
+  min-height: 1.45em;
+  margin-right: .2em;
+  border: 1px solid currentColor;
+  font: inherit;
+}
+@media (pointer: coarse) { .wheel-actions kbd { display: none; } }
 .game-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; min-height: 54px; padding: 5px clamp(8px, 2vw, 26px); border-bottom: 2px solid var(--line); background: var(--surface); }
 .game-bar a, .game-bar button { display: inline-flex; justify-self: start; align-items: center; justify-content: center; min-height: 36px; padding: 5px 9px; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--raised); color: var(--paper); text-align: center; text-decoration: none; font: 600 16px/1.05 var(--pixel); }
 .game-bar a { justify-self: end; }

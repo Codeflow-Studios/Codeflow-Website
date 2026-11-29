@@ -1,4 +1,4 @@
-import { benches, trees } from './layout.js';
+import { benches, trees, wheel as wheelDeck } from './layout.js';
 
 const circle = Math.PI * 2;
 
@@ -10,7 +10,7 @@ export function addScenery(THREE, scene, reduceMotion) {
   scene.add(group);
   const wheel = new THREE.Group();
   wheel.name = 'Observation wheel';
-  wheel.position.set(-33, 0, -17.8);
+  wheel.position.set(wheelDeck.x, 0, wheelDeck.z);
   group.add(wheel);
   const rotor = new THREE.Group();
   const radius = 7.92;
@@ -67,16 +67,25 @@ export function addScenery(THREE, scene, reduceMotion) {
   const enamel = '#d5c2ac';
   const amber = '#ffcb85';
   const marine = '#85dbda';
-  part(wheel, box, matte, '#48515b', 0, .26, 0, 17.6, .52, 6.4);
+  part(wheel, box, matte, '#48515b', 0, .26, 0, wheelDeck.width, .52, wheelDeck.depth);
   for (let x = -8.3; x < 8.6; x += .46) {
     part(wheel, box, matte, '#93836c', x, .55, 0, .435, .08, 6.15);
   }
+  const gap = wheelDeck.gap / 2;
   for (const z of [-2.8, 2.8]) {
-    strut(wheel, steel, [-8.45, 1.66, z], [8.45, 1.66, z], .083);
-    strut(wheel, '#71878d', [-8.45, 1.18, z], [8.45, 1.18, z], .055);
-    for (let x = -8.4; x < 8.5; x += 1.4) {
-      part(wheel, rod, metal, steel, x, 1.13, z, .11, 1.12, .11);
+    const spans = z < 0 ? [[-8.45, 8.45, 12]] : [[-8.45, -gap, 5], [gap, 8.45, 5]];
+    for (const [start, end, segments] of spans) {
+      strut(wheel, steel, [start, 1.66, z], [end, 1.66, z], .083);
+      strut(wheel, '#71878d', [start, 1.18, z], [end, 1.18, z], .055);
+      for (let i = 0; i <= segments; i++) {
+        const x = start + (end - start) * i / segments;
+        part(wheel, rod, metal, steel, x, 1.13, z, .11, 1.12, .11);
+      }
     }
+  }
+  part(wheel, box, matte, '#48515b', 0, .13, 3.44, wheelDeck.gap, .26, .64);
+  for (let x = -gap + .18; x < gap; x += .36) {
+    part(wheel, box, matte, '#93836c', x, .271, 3.48, .342, .065, .54);
   }
   for (const side of [-1, 1]) {
     for (const depth of [-1, 1]) {

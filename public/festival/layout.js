@@ -6,6 +6,13 @@ import { campingSolids, inCamping, onCampingGround } from './camping-layout.js';
 
 export const grounds = { minX: -51, maxX: 51, minZ: -43, maxZ: 43 };
 export const entrance = { x: -1.2, z: 26 };
+export const wheel = { x: -33, z: -17.8, width: 17.6, depth: 6.4, gap: 3 };
+const wheelFront = wheel.z + wheel.depth / 2;
+export const wheelExit = { x: wheel.x, z: wheelFront + 1.8 };
+
+export function atWheelEntrance(x, z) {
+  return Math.abs(x - wheel.x) < .85 && z <= wheelFront + .02 && z >= wheelFront - .30;
+}
 
 export const venues = [
   {
@@ -93,8 +100,9 @@ export const bounds = (x, z, width, depth, top) => ({
   left: x - width / 2, right: x + width / 2, back: z - depth / 2, front: z + depth / 2, top,
 });
 
+const wheelFootprint = bounds(wheel.x, wheel.z, wheel.width, wheel.depth, 14);
 export const solids = [
-  bounds(-33, -17.8, 17.6, 6.4, 14),
+  wheelFootprint,
   ...venues.map(({ x, z, width, depth, signHeight }) => bounds(x, z, width, depth, signHeight)),
   ...sideStands.map(({ x, z, width, depth }) => bounds(x, z, width, depth, 4.4)),
   bounds(festivalBar.x, festivalBar.z, festivalBar.width, festivalBar.depth, 1.24),
@@ -152,6 +160,9 @@ export function canWalk(x, z, allowHiddenAreas = false) {
   const insideFestival = x > grounds.minX + radius && x < grounds.maxX - radius &&
     z > grounds.minZ + radius && z < grounds.maxZ - radius;
   if (!insideFestival && (!allowHiddenAreas || !(onBackstageGround(x, z) || onParkingGround(x, z) || onVipGround(x, z) || onCampingGround(x, z)))) return false;
-  return !solids.some(({ left, right, back, front }) =>
-      x + radius > left && x - radius < right && z + radius > back && z - radius < front);
+  return !solids.some(solid => {
+    if (solid === wheelFootprint && allowHiddenAreas && Math.abs(x - wheel.x) < .85 && z >= wheelFront - .30) return false;
+    const { left, right, back, front } = solid;
+    return x + radius > left && x - radius < right && z + radius > back && z - radius < front;
+  });
 }

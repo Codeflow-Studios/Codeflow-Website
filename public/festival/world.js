@@ -22,6 +22,7 @@ import { addVip } from './vip.js';
 import { onVipGround, vipGate } from './vip-layout.js';
 import { addBarberTent } from './barber.js';
 import { addCamping } from './camping.js';
+import { createWheelCabin } from './wheel-cabin.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -701,6 +702,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
   scene.add(gateRing);
 
   let lastShadow = -Infinity;
+  let wheelCabin;
 
   function resize() {
     width = Math.max(1, container.clientWidth);
@@ -759,6 +761,17 @@ export function createWorld(container, reduceMotion, paintball, service) {
     return { inFront: point.z >= -1 && point.z <= 1, x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2 };
   }
 
+  function openWheelCabin(artist) {
+    wheelCabin ??= createWheelCabin(THREE, reduceMotion);
+    wheelCabin.reset(artist);
+    return wheelCabin;
+  }
+
+  function frameWheelCabin(elapsed) {
+    wheelCabin.update(elapsed);
+    pixelRenderer.draw(wheelCabin.scene, wheelCabin.camera, elapsed);
+  }
+
   resize();
-  return { resize, frame, project, rig };
+  return { resize, frame, project, rig, openWheelCabin, frameWheelCabin };
 }

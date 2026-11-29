@@ -1,0 +1,339 @@
+import { createPerformerModels } from './performer-model.js';
+
+const contactAt = .19;
+const actionDuration = .51;
+
+export function createWheelCabin(THREE, reduceMotion) {
+  const scene = new THREE.Scene();
+  scene.name = 'Cabin at the top of the wheel';
+  scene.background = new THREE.Color('#080a16');
+  const camera = new THREE.OrthographicCamera(-2, 2, 2, -2, .1, 45);
+  camera.position.set(0, 2.06, 8);
+  camera.lookAt(0, 1.46, 0);
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const sphere = new THREE.SphereGeometry(1, 18, 12);
+  const cylinder = new THREE.CylinderGeometry(1, 1, 1, 12);
+  const up = new THREE.Vector3(0, 1, 0);
+  const materials = new Map();
+  const { smoothstep } = THREE.MathUtils;
+
+  function mesh(parent, geometry, color, x, y, z, sx, sy, sz, luminous = false) {
+    if (!materials.has(color)) {
+      materials.set(color, luminous ? new THREE.MeshBasicMaterial({ color }) :
+        new THREE.MeshStandardMaterial({ color, roughness: .72, metalness: .12 }));
+    }
+    const part = new THREE.Mesh(geometry, materials.get(color));
+    part.position.set(x, y, z);
+    part.scale.set(sx, sy, sz);
+    parent.add(part);
+    return part;
+  }
+
+  const box = (parent, color, ...shape) => mesh(parent, unitBox, color, ...shape);
+  const oval = (parent, color, ...shape) => mesh(parent, sphere, color, ...shape);
+  function joint(parent, x, y, z) {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    parent.add(group);
+    return group;
+  }
+  function link(parent, color, from, to, radius) {
+    const axis = new THREE.Vector3(...to).sub(new THREE.Vector3(...from));
+    const mid = from.map((value, i) => (value + to[i]) / 2);
+    const part = mesh(parent, cylinder, color, ...mid, radius, axis.length(), radius);
+    part.quaternion.setFromUnitVectors(up, axis.normalize());
+    return part;
+  }
+  function light(color, intensity, x, y, z) {
+    const source = new THREE.DirectionalLight(color, intensity);
+    source.position.set(x, y, z);
+    scene.add(source);
+  }
+
+  scene.add(new THREE.HemisphereLight('#dacfff', '#71607e', 1.12));
+  light('#ffd2ab', 2.2, -3, 4, 4);
+  light('#92dcff', 2, 3, 4, -2);
+  light('#d78dc0', .65, 3, .3, 5);
+
+  // The wheel stays behind the cabin while the hanger pivots around its crossbar.
+  const axleHeight = 2.55;
+  const metal = '#34354c', trim = '#93817b', wood = '#a5533d', darkWood = '#572e30';
+  for (const side of [-1, 1]) {
+    const samples = Array.from({ length: 15 }, (_, i) => {
+      const f = i / 14;
+      return new THREE.Vector3(side * (1.65 + .29 * Math.sqrt(f) + .26 * f), 2.67 - 4.2 * f, -.34 - f * .77);
+    });
+    for (const depth of [0, -.46]) {
+      const path = new THREE.CatmullRomCurve3(samples.map(p => new THREE.Vector3(p.x, p.y, p.z + depth)));
+      mesh(scene, new THREE.TubeGeometry(path, 40, .061, 8), '#57425f', 0, 0, 0, 1, 1, 1);
+    }
+    samples.forEach(({ x, y, z }, i) => {
+      oval(scene, i % 4 ? '#b9eeef' : '#ffd498', x + side * .016, y, z + .056, .049, .051, .045, true);
+      if (i % 3 === 0) link(scene, metal, [x, y, z], [x, y, z - .46], .028);
+    });
+  }
+  link(scene, metal, [-2.01, axleHeight, -.57], [2.01, axleHeight, -.57], .076);
+  link(scene, trim, [-1.61, axleHeight, -.57], [1.61, axleHeight, -.57], .041);
+
+  const pivot = joint(scene, 0, axleHeight, -.57);
+  const cabin = joint(pivot, 0, -axleHeight, .57);
+  box(cabin, metal, 0, -.08, 0, 3.52, .24, 1.71);
+  box(cabin, darkWood, 0, .04, 0, 3.4, .08, 1.65);
+  for (const side of [-1, 1]) {
+    const x = side * 1.70;
+    link(cabin, metal, [side * 1.52, axleHeight, -.57], [x, 1.95, -.13], .058);
+    link(cabin, metal, [x, 1.95, -.13], [x, .01, .72], .051);
+    link(cabin, metal, [x, 1.95, -.13], [x, .01, -.74], .051);
+    box(cabin, darkWood, x, .37, 0, .079, .73, 1.52);
+    box(cabin, trim, x, .74, 0, .095, .083, 1.56);
+    box(cabin, wood, side * 1.04, .42, 0, .80, .20, 1.30);
+    box(cabin, '#413043', side * 1.04, .54, 0, .80, .10, 1.29);
+    box(cabin, '#413043', side * 1.46, .83, 0, .105, .59, 1.29);
+  }
+  box(cabin, wood, 0, .38, -.79, 3.33, .72, .074);
+  box(cabin, trim, 0, .74, -.79, 3.44, .075, .11);
+  box(cabin, darkWood, 0, .38, .79, 3.37, .76, .080);
+  for (let i = 0; i < 7; i++) {
+    box(cabin, i % 2 ? '#9a4c39' : wood, 0, .10 + i * .095, .837, 3.21, .091, .023);
+  }
+  box(cabin, '#cb8770', 0, .77, .823, 3.45, .091, .135);
+  box(cabin, metal, 0, .08, .847, 3.42, .087, .047);
+  for (const x of [-1.56, -1.06, 1.06, 1.56]) {
+    box(cabin, metal, x, .39, .855, .055, .66, .031);
+    for (const y of [.15, .65]) oval(cabin, trim, x, y, .878, .018, .018, .012);
+  }
+  box(cabin, metal, 0, .42, .867, .44, .25, .035);
+  box(cabin, trim, 0, .42, .893, .39, .21, .016);
+  box(cabin, '#372935', 0, .42, .905, .34, .16, .013);
+  for (const x of [-.08, 0, .08]) {
+    box(cabin, '#d1ac82', x, .42, .918, .049, .049, .012).rotation.z = Math.PI / 4;
+  }
+
+  const digital = joint(cabin, -.90, .0, 0);
+  digital.name = 'Head of Digital';
+  digital.rotation.y = Math.PI / 2;
+  const jacket = '#46796f', cuff = '#2c4c49', skin = '#cc9377', hair = '#332733';
+  const slacks = '#34384d';
+  oval(digital, slacks, 0, .60, .07, .29, .15, .20);
+  const torso = oval(digital, jacket, 0, 1.02, .16, .30, .405, .185);
+  torso.rotation.x = .31;
+  const collar = oval(digital, cuff, 0, 1.32, .265, .17, .091, .151);
+  collar.rotation.x = .31;
+  link(digital, '#749c8e', [0, .79, .33], [0, 1.28, .414], .019);
+  const head = joint(digital, 0, 1.39, .275);
+  head.name = 'Head of Digital head';
+  oval(head, skin, 0, .04, 0, .101, .136, .100);
+  oval(head, skin, 0, .23, .055, .183, .222, .167);
+  oval(head, '#bc816c', 0, .129, .105, .145, .123, .134);
+  oval(head, hair, 0, .355, .018, .192, .146, .172);
+  oval(head, '#5e4442', -.027, .414, .05, .152, .075, .136).rotation.z = -.19;
+  oval(head, skin, 0, .216, .220, .049, .054, .061);
+  oval(head, '#814b45', 0, .135, .219, .065, .012, .013);
+  for (const side of [-1, 1]) {
+    oval(head, skin, side * .173, .229, .037, .037, .058, .039);
+    oval(head, '#2f283b', side * .080, .263, .195, .076, .057, .025);
+    oval(head, '#a7c6d3', side * .080, .263, .213, .060, .042, .014);
+    oval(head, '#514156', side * .076, .255, .225, .023, .024, .007);
+    link(head, '#2f283b', [side * .145, .267, .19], [side * .18, .25, .04], .013);
+    link(digital, slacks, [side * .15, .65, .07], [side * .16, .68, .55], .136);
+    link(digital, slacks, [side * .16, .68, .54], [side * .17, .15, .58], .101);
+    oval(digital, '#242737', side * .17, .13, .67, .107, .101, .195);
+  }
+  link(head, '#2f283b', [-.026, .271, .213], [.026, .271, .213], .014);
+
+  const laptopStart = new THREE.Vector3(-.30, .87, 0);
+  const laptop = joint(cabin, ...laptopStart.toArray());
+  laptop.name = 'Digital laptop';
+  box(laptop, '#3d5063', 0, 0, 0, .51, .040, .56);
+  box(laptop, '#182331', -.04, .024, 0, .31, .013, .42);
+  for (let row = 0; row < 4; row++) {
+    for (let key = 0; key < 10; key++) {
+      box(laptop, '#91abb9', -.153 + row * .065, .032, -.181 + key * .04, .038, .007, .026);
+    }
+  }
+  const lid = joint(laptop, .245, .02, 0);
+  lid.rotation.z = -.27;
+  box(lid, '#4e677c', 0, .171, 0, .040, .36, .55);
+  box(lid, '#b2e9fb', -.023, .175, 0, .010, .299, .489, true);
+  box(lid, '#2d4b65', -.030, .291, 0, .010, .035, .489, true);
+  for (let i = 0; i < 5; i++) {
+    const length = .16 + (i % 3) * .052;
+    box(lid, i % 2 ? '#5289a3' : '#706d9f', -.034, .247 - i * .035,
+      -.205 + length / 2, .009, .009, length, true);
+  }
+  box(lid, '#8fa8bd', .026, .183, 0, .01, .062, .066).rotation.x = Math.PI / 4;
+
+  const hands = [-1, 1].map(side => {
+    const shoulder = [side * .236, 1.22, .19];
+    const elbow = [side * .235, .935, .30];
+    link(digital, jacket, shoulder, elbow, .099);
+    oval(digital, jacket, ...elbow, .102, .104, .101);
+    link(digital, jacket, elbow, [side * .158, .94, .495], .075);
+    link(digital, cuff, [side * .159, .94, .468], [side * .15, .94, .515], .075);
+    const wrist = joint(digital, side * .143, .94, .545);
+    oval(wrist, skin, 0, 0, .023, .063, .027, .071);
+    oval(wrist, skin, -side * .058, -.009, .046, .019, .018, .041);
+    const fingers = [-.039, -.013, .013, .039].map((x, i) => {
+      const finger = joint(wrist, x, 0, .060);
+      oval(finger, skin, 0, -.005, .032, .015, .016, .044 - Math.abs(i - 1.4) * .007);
+      return finger;
+    });
+    return { side, wrist, fingers };
+  });
+
+  const artists = createPerformerModels(THREE, cabin, false);
+  for (const [name, model] of Object.entries(artists)) {
+    model.root.name = `Seated ${name}`;
+    model.root.position.set(.97, 0, .14);
+    model.root.rotation.y = -Math.PI / 2;
+    model.pelvis.position.y = .59;
+    model.head.rotation.set(.10, -.06, 0);
+    for (const { hip, knee, foot } of model.legs) {
+      hip.rotation.x = -1.63;
+      knee.rotation.x = 1.52;
+      foot.rotation.x = .11;
+    }
+    model.arms[0].shoulder.rotation.x = .11;
+    model.arms[0].elbow.rotation.x = -.97;
+  }
+
+  // Position the visible wrist in cabin space so it can rest on the rail and reach the cheek.
+  const handTarget = new THREE.Vector3();
+  const ray = new THREE.Vector3(), bend = new THREE.Vector3();
+  const upper = new THREE.Vector3(), lower = new THREE.Vector3(), axis = new THREE.Vector3();
+  const inverse = new THREE.Quaternion();
+  const palm = new THREE.Vector3(0, -.375, .06);
+  function poseHand(model, x, y, z) {
+    const { shoulder, elbow } = model.arms[1];
+    model.chest.worldToLocal(cabin.localToWorld(handTarget.set(x, y, z)));
+    ray.subVectors(handTarget, shoulder.position);
+    const upperArm = elbow.position.length(), forearm = palm.length();
+    const reach = THREE.MathUtils.clamp(ray.length(), .05, upperArm + forearm - .001);
+    ray.normalize();
+    bend.set(.78, -.65, -.30).addScaledVector(ray, -bend.dot(ray)).normalize();
+    const along = (reach * reach + upperArm * upperArm - forearm * forearm) / (2 * reach);
+    upper.copy(ray).multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, upperArm * upperArm - along * along)));
+    lower.copy(ray).multiplyScalar(reach).sub(upper);
+    shoulder.quaternion.setFromUnitVectors(axis.copy(elbow.position).normalize(), upper.normalize());
+    lower.applyQuaternion(inverse.copy(shoulder.quaternion).invert()).normalize();
+    elbow.quaternion.setFromUnitVectors(axis.copy(palm).normalize(), lower);
+  }
+
+  let selected, time, started, pendingActions, strikesLaptop, struck, hits, looseAt;
+  let audio, impactNoise;
+  function unlockSound() {
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return;
+      if (!audio) {
+        audio = new Context();
+        impactNoise = audio.createBuffer(1, Math.round(audio.sampleRate * .095), audio.sampleRate);
+        const samples = impactNoise.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      }
+      if (audio.state !== 'running') audio.resume().catch(() => {});
+    } catch { /* The scene can play silently if audio is unavailable. */ }
+  }
+
+  function thump() {
+    if (audio?.state !== 'running' || !impactNoise) return;
+    const t = audio.currentTime;
+    const noise = audio.createBufferSource();
+    noise.buffer = impactNoise;
+    const lowpass = audio.createBiquadFilter();
+    lowpass.frequency.setValueAtTime(1100, t);
+    lowpass.frequency.exponentialRampToValueAtTime(175, t + .08);
+    const crack = audio.createGain();
+    crack.gain.setValueAtTime(.46, t);
+    crack.gain.exponentialRampToValueAtTime(.001, t + .087);
+    noise.connect(lowpass).connect(crack).connect(audio.destination);
+    noise.start(t);
+    const drum = audio.createOscillator();
+    const decay = audio.createGain();
+    drum.frequency.setValueAtTime(162, t);
+    drum.frequency.exponentialRampToValueAtTime(48, t + .105);
+    decay.gain.setValueAtTime(.26, t);
+    decay.gain.exponentialRampToValueAtTime(.001, t + .118);
+    drum.connect(decay).connect(audio.destination);
+    drum.start(t);
+    drum.stop(t + .12);
+  }
+
+  function reset(artist) {
+    selected = artists[artist];
+    for (const model of Object.values(artists)) model.root.visible = model === selected;
+    time = 0;
+    started = -Infinity;
+    pendingActions = 0;
+    strikesLaptop = false;
+    struck = false;
+    hits = 0;
+    looseAt = Infinity;
+    laptop.visible = true;
+    laptop.position.copy(laptopStart);
+    laptop.rotation.set(0, 0, 0);
+  }
+
+  function slap() {
+    unlockSound();
+    pendingActions = Math.min(pendingActions + 1, 4);
+  }
+
+  function update(dt) {
+    // Preserve the windup and the impact frame even on slower devices.
+    time += Math.min(dt, .065);
+    if (pendingActions > 0 && time - started >= actionDuration) {
+      pendingActions--;
+      started = time;
+      struck = false;
+      strikesLaptop = hits === 3;
+    }
+    const age = time - started;
+    if (!struck && age >= contactAt && age <= actionDuration) {
+      struck = true;
+      hits++;
+      thump();
+      if (strikesLaptop) looseAt = time;
+    }
+    const winding = smoothstep(age, 0, .094) * (1 - smoothstep(age, .094, .163));
+    const striking = smoothstep(age, .094, contactAt) * (1 - smoothstep(age, .23, actionDuration));
+    const reaction = struck ? (1 - smoothstep(age, contactAt, .34)) : 0;
+    pivot.rotation.set(0, 0, reduceMotion ? 0 : .022 * Math.sin(time * 1.65));
+    selected.root.position.x = .97 + winding * .06 - striking * .42;
+    selected.chest.rotation.set(.09 - winding * .15 + striking * .53, -.05 + winding * .36 - striking * .12, -.17 + .17 * striking);
+    poseHand(selected,
+      .83 + winding * .23 - striking * (strikesLaptop ? .95 : 1.16),
+      .69 + winding * .65 + striking * (strikesLaptop ? .38 : .93),
+      .97 + winding * .04 - striking * (strikesLaptop ? .78 : .86));
+    head.rotation.set(.29 - .56 * reaction, -.033 + .32 * reaction, .16 * reaction);
+
+    const elapsed = time - looseAt;
+    for (const { side, wrist, fingers } of hands) {
+      const resting = smoothstep(elapsed, 0, .22);
+      wrist.position.y = .94 + (1 - resting) * .013 * Math.sin(time * 20 + side * 2) - resting * .04;
+      wrist.rotation.x = resting * .57;
+      for (let i = 0; i < fingers.length; i++) {
+        fingers[i].rotation.x = (1 - resting) * (.12 + .33 * Math.sin(time * 24 + side * 1.6 + i * 1.13));
+      }
+    }
+    if (elapsed >= 0 && laptop.visible) {
+      laptop.position.set(laptopStart.x + .84 * elapsed,
+        laptopStart.y + 2.1 * elapsed - 6.0 * elapsed * elapsed, 2.5 * elapsed);
+      laptop.rotation.set(4.5 * elapsed, 2.3 * elapsed, -3.7 * elapsed);
+      laptop.visible = elapsed < 1.34;
+    }
+  }
+
+  function resize(aspect) {
+    const halfHeight = Math.max(1.72, 1.96 / aspect);
+    camera.left = -halfHeight * aspect;
+    camera.right = -camera.left;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    return 50 * (1 - new THREE.Vector3(0, 2.66, .45).project(camera).y);
+  }
+
+  return { scene, camera, reset, slap, update, resize };
+}

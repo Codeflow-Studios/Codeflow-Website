@@ -6,7 +6,7 @@ const supportGrip = { x: .10, y: -.005, z: .22 };
 
 // The sculpt is assembled in joint-local space. Every rigid section shares
 // one vertex-coloured surface for its fabric, skin, seams and accessories.
-export function createPerformer(THREE, scene, pickupGroup) {
+export function createPerformerModels(THREE, scene, withMarker, pickupGroup = null) {
   const surface = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: .035 });
   // Keep dark fabric and facial features readable in the long shadows across the midway.
   surface.onBeforeCompile = shader => {
@@ -419,8 +419,8 @@ export function createPerformer(THREE, scene, pickupGroup) {
       s.finish();
       legs.push({side,hip,knee,foot});
     }
-    const marker=buildMarker(root);
-    marker.name='Right-hand paintball marker';
+    const marker = withMarker ? buildMarker(root) : null;
+    if (marker) marker.name = 'Right-hand paintball marker';
     return {root,pelvis,chest,head,arms,legs,marker};
   }
 
@@ -469,7 +469,11 @@ export function createPerformer(THREE, scene, pickupGroup) {
   }
 
   if (pickupGroup) buildMarker(pickupGroup);
-  const models={gauthier:build(false),matar:build(true)};
+  return { gauthier: build(false), matar: build(true) };
+}
+
+export function createPerformer(THREE, scene, pickupGroup) {
+  const models = createPerformerModels(THREE, scene, true, pickupGroup);
   const target = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const bendDirection = new THREE.Vector3();

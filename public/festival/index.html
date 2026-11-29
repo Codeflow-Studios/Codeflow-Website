@@ -7,7 +7,7 @@
   <meta name="description" content="Verken als Gauthier of Matar een nachtelijk 3D-festival in 128-bit-consolestijl en wandel naar de vier Skumic-games.">
   <link rel="canonical" href="https://codeflowstudios.be/festival/">
   <link rel="icon" href="/skumic/assets/logo.webp" type="image/webp">
-  <link rel="stylesheet" href="/festival/style.css?v=arcade-scores-1">
+  <link rel="stylesheet" href="/festival/style.css?v=wheel-cabin-1">
   <link rel="stylesheet" href="/skumic/scores/client.css?v=arcade1">
   <script defer src="/skumic/scores/client.js?v=arcade1"></script>
   <script type="importmap">
@@ -27,22 +27,24 @@
         "/festival/flat-world.js": "/festival/flat-world.js?v=bar-and-paint-1",
         "/festival/forest.js": "/festival/forest.js?v=skumic-night-1",
         "/festival/ground-light.js": "/festival/ground-light.js?v=skumic-night-1",
-        "/festival/layout.js": "/festival/layout.js?v=camping-1",
+        "/festival/layout.js": "/festival/layout.js?v=wheel-cabin-1",
         "/festival/map.js": "/festival/map.js?v=barber-rooftop-1",
         "/festival/paintball-visuals.js": "/festival/paintball-visuals.js?v=barber-rooftop-1",
         "/festival/paintball.js": "/festival/paintball.js?v=camping-1",
         "/festival/parking-layout.js": "/festival/parking-layout.js?v=camping-1",
         "/festival/parking.js": "/festival/parking.js?v=camping-1",
-        "/festival/performer-model.js": "/festival/performer-model.js?v=barber-rooftop-1",
+        "/festival/performer-model.js": "/festival/performer-model.js?v=wheel-cabin-1",
         "/festival/pixel-renderer.js": "/festival/pixel-renderer.js?v=marker-aim-1",
         "/festival/ragdoll.js": "/festival/ragdoll.js?v=paint-ragdoll-1",
+        "/festival/scenery.js": "/festival/scenery.js?v=wheel-cabin-1",
         "/festival/stage-art.js": "/festival/stage-art.js?v=console-128",
         "/festival/stage-murals.js": "/festival/stage-murals.js?v=dixie-dash-1",
         "/festival/terrain.js": "/festival/terrain.js?v=marker-aim-1",
         "/festival/tour-manager-motion.js": "/festival/tour-manager-motion.js?v=camping-1",
         "/festival/vip-layout.js": "/festival/vip-layout.js?v=barber-rooftop-1",
         "/festival/vip.js": "/festival/vip.js?v=barber-rooftop-1",
-        "/festival/world.js": "/festival/world.js?v=camping-1"
+        "/festival/wheel-cabin.js": "/festival/wheel-cabin.js?v=wheel-cabin-1",
+        "/festival/world.js": "/festival/world.js?v=wheel-cabin-1"
       }
     }
   </script>
@@ -146,6 +148,12 @@
     </div>
     <div id="game-view" class="game-view"></div>
   </dialog>
-  <script type="module" src="/festival/main.js?v=camping-1"></script>
+  <dialog id="wheel-dialog" aria-label="Cabine bovenaan het reuzenrad">
+    <div class="wheel-actions">
+      <button type="button" id="wheel-back" autofocus aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd> GA TERUG NAAR HET FESTIVAL</button>
+      <button type="button" id="wheel-slap" aria-keyshortcuts="B"><kbd aria-hidden="true">B</kbd> BITCHSLAP</button>
+    </div>
+  </dialog>
+  <script type="module" src="/festival/main.js?v=wheel-cabin-1"></script>
 </body>
 </html>
