@@ -2,6 +2,7 @@ import { festivalBar, playerFloorHeight, venues, sideStands } from './layout.js'
 import { limitPaintElevation } from './paintball.js';
 import { backstageSolids } from './backstage-layout.js';
 import { parkingSolids } from './parking-layout.js';
+import { campingSolids } from './camping-layout.js';
 import { vipRailCollision } from './vip-layout.js';
 
 function cameraObstacles(THREE) {
@@ -26,7 +27,7 @@ function cameraObstacles(THREE) {
   add(-33, -17.8, 17.6, 6.4, 14);
   add(0, 41.42, 13, .74, 5.54, 4.30);
   for (const x of [-6, 6]) add(x, 41, 1.55, 1.28, 4.88);
-  for (const { left, right, back, front, top } of [...backstageSolids, ...parkingSolids]) {
+  for (const { left, right, back, front, top } of [...backstageSolids, ...parkingSolids, ...campingSolids]) {
     add((left + right) / 2, (back + front) / 2, right - left, front - back, top);
   }
   // The panoramic leuning only obstructs the camera above the VIP floor.

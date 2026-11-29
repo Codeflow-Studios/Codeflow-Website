@@ -3,6 +3,7 @@ import { dropWalker, stepRagdoll } from './ragdoll.js';
 import { managerSeat } from './backstage-layout.js';
 import { createTourManager } from './tour-manager-motion.js';
 import { barberFloorAt, barberPatient, hitsBarberDeck } from './barber-layout.js';
+import { hitGroupie } from './camping-layout.js';
 import { bookingAgent as agentPosition, hitsVipFloor, vipDeck, vipFloorHeight } from './vip-layout.js';
 
 const routes = [
@@ -118,6 +119,8 @@ export function createPaintball(onHit, reduceMotion = false) {
   const tourManager = createTourManager(reduceMotion);
   const bookingAgent = { react: 0, paintTime: 0, color: paintColors[0] };
   const prAgent = { react: 0, paintTime: 0, color: paintColors[0] };
+  const groupie = { react: 0, paintTime: 0, color: paintColors[0] };
+  const stationary = [manager, bookingAgent, prAgent, groupie];
   const pickup = { ...paintballPickup, dropped: false, heading: -.85, floor: 0, area: null };
   let cooldown = 0, fired = 0, hits = 0, timeSinceShot = Infinity;
 
@@ -126,6 +129,7 @@ export function createPaintball(onHit, reduceMotion = false) {
     if (tourManager.contains(trace, travelTime)) return tourManager;
     if (hitBookingAgent(trace)) return bookingAgent;
     if (hitPrAgent(trace)) return prAgent;
+    if (hitGroupie(trace)) return groupie;
     return hitWalker(trace, walkers);
   }
 
@@ -177,7 +181,7 @@ export function createPaintball(onHit, reduceMotion = false) {
     player.markerKick = recoil < 9 ? recoil * Math.exp(1 - recoil) : 0;
     if (firing) fire(player, heading, elevation);
     tourManager.update(dt);
-    for (const stillActor of [manager, bookingAgent, prAgent]) {
+    for (const stillActor of stationary) {
       stillActor.react = Math.max(0, stillActor.react - dt);
       stillActor.paintTime = Math.max(0, stillActor.paintTime - dt);
     }
@@ -235,7 +239,7 @@ export function createPaintball(onHit, reduceMotion = false) {
             } else {
               target.color = ball.color;
               target.paintTime = 6;
-              if (target === manager || target === bookingAgent || target === prAgent) {
+              if (stationary.includes(target)) {
                 target.react = managerReactionTime;
               } else if (++target.hits >= hitsToFall) {
                 target.downed = true;
@@ -295,5 +299,5 @@ export function createPaintball(onHit, reduceMotion = false) {
     }
   }
 
-  return { walkers, balls, bursts, capsules, flashes, manager, tourManager, bookingAgent, prAgent, pickup, update, preview };
+  return { walkers, balls, bursts, capsules, flashes, manager, tourManager, bookingAgent, prAgent, groupie, pickup, update, preview };
 }

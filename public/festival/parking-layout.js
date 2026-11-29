@@ -1,3 +1,5 @@
+import { campingGate } from './camping-layout.js';
+
 export const parkingGate = { left: -5.5, right: -1.6 };
 export const parkingLot = { left: -46, right: -11, north: 47.4, south: 65 };
 export const parkingPassages = [
@@ -5,15 +7,15 @@ export const parkingPassages = [
   { left: -11.25, right: parkingGate.right, north: 47.4, south: 53 },
 ];
 
-// Leave only the two-bollard opening beside the main gate.
-const perimeter = [
-  [parkingGate.left, 43], [parkingGate.left, 47.4], [-46, 47.4], [-46, 65],
-  [-11, 65], [-11, 53], [parkingGate.right, 53], [parkingGate.right, 43],
+// Keep openings at the festival and between the two rows of cars and the camping lane.
+const fenceRuns = [
+  [[parkingGate.left, 43], [parkingGate.left, 47.4], [-46, 47.4], [-46, campingGate.z], [campingGate.left, campingGate.z]],
+  [[campingGate.right, campingGate.z], [-11, campingGate.z], [-11, 53], [parkingGate.right, 53], [parkingGate.right, 43]],
 ];
-export const parkingFences = perimeter.slice(1).map(([x2, z2], index) => {
-  const [x1, z1] = perimeter[index];
+export const parkingFences = fenceRuns.flatMap(run => run.slice(1).map(([x2, z2], index) => {
+  const [x1, z1] = run[index];
   return { x1, z1, x2, z2, length: Math.hypot(x2 - x1, z2 - z1), height: 3.8 };
-});
+}));
 
 export const parkingVehicles = [
   { kind: 'bus', x: -42.65, z: 53.2, width: 2.95, depth: 8.9, height: 3.45, yaw: 0, color: '#44254f' },

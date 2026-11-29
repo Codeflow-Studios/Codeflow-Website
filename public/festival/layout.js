@@ -2,6 +2,7 @@ import { backstageSolids, inBackstage, onBackstageGround } from './backstage-lay
 import { inParking, onParkingGround, parkingSolids } from './parking-layout.js';
 import { inVip, onVipGround, vipFloorHeight, vipRailCollision } from './vip-layout.js';
 import { barberFloorAt, barberGate, barberStairs, reachesBarberStairs } from './barber-layout.js';
+import { campingSolids, inCamping, onCampingGround } from './camping-layout.js';
 
 export const grounds = { minX: -51, maxX: 51, minZ: -43, maxZ: 43 };
 export const entrance = { x: -1.2, z: 26 };
@@ -105,6 +106,7 @@ export const solids = [
   bounds(-6, 41, 1.25, 1.25, 4.88), bounds(6, 41, 1.25, 1.25, 4.88),
   ...backstageSolids,
   ...parkingSolids,
+  ...campingSolids,
   ...vipRailCollision,
 ];
 
@@ -116,13 +118,14 @@ export function hiddenAreaAt(x, z, barberElevation = null) {
   if (barberElevation !== null) return 'barber';
   if (inBackstage(x, z)) return 'backstage';
   if (inParking(x, z)) return 'parking';
+  if (inCamping(x, z)) return 'camping';
   if (inVip(x, z)) return 'vip';
   return null;
 }
 
 export function visibleInArea(x, z, area, source) {
   const location = source === 'barber' ? source : hiddenAreaAt(x, z);
-  return location === null || location === area;
+  return location === null || location === area || (area === 'camping' && location === 'parking');
 }
 
 export function movePlayer(player, x, z, allowHiddenAreas) {
@@ -148,7 +151,7 @@ export function canWalk(x, z, allowHiddenAreas = false) {
   const radius = 0.62;
   const insideFestival = x > grounds.minX + radius && x < grounds.maxX - radius &&
     z > grounds.minZ + radius && z < grounds.maxZ - radius;
-  if (!insideFestival && (!allowHiddenAreas || !(onBackstageGround(x, z) || onParkingGround(x, z) || onVipGround(x, z)))) return false;
+  if (!insideFestival && (!allowHiddenAreas || !(onBackstageGround(x, z) || onParkingGround(x, z) || onVipGround(x, z) || onCampingGround(x, z)))) return false;
   return !solids.some(({ left, right, back, front }) =>
       x + radius > left && x - radius < right && z + radius > back && z - radius < front);
 }

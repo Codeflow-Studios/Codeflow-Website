@@ -63,7 +63,7 @@ export function createTourManager(reduceMotion = false) {
   }
 
   function contains({ x, y, z, area }, ahead = 0) {
-    if (area !== 'parking') return false;
+    if (area !== 'parking' && area !== 'camping') return false;
     const dx = x - tourManagerAnchor.x, dy = y - tourManagerAnchor.y, dz = z - tourManagerAnchor.z;
     if (dx * dx + dy * dy + dz * dz > 2.8 ** 2 || dy > -.20) return false;
     const current = ahead ? readPose(prediction, ahead) : pose;

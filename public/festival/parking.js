@@ -1,5 +1,7 @@
 import { inParking, onParkingGround, parkingFences, parkingLamp, parkingLot, parkingPassages, parkingVehicles, tourManagerAnchor } from './parking-layout.js';
 
+import { inCamping, onCampingGround } from './camping-layout.js';
+
 const tau = Math.PI * 2;
 const vehicleCabins = {
   hatchback: { front: -.30, rear: .46, rake: .19, lift: .66 },
@@ -145,7 +147,7 @@ export function addParking(THREE, scene, spruce) {
   }
   for (let i = 0; i < 78; i++) {
     const x = -50 + random() * 47, z = 44 + random() * 25;
-    if (onParkingGround(x, z, .9)) continue;
+    if (onParkingGround(x, z, .9) || onCampingGround(x, z, 1.75)) continue;
     const tall = i % 3 === 0;
     vegetation(fringe, x, z, tall ? 5.6 + random() * 4.5 : 1.6 + random(), tall);
   }
@@ -395,7 +397,7 @@ export function addParking(THREE, scene, spruce) {
   for (const root of [yard, grove, fringe]) batch(root, root === yard);
   let requested = false;
   return function update(player, overview, reaction) {
-    const visible = !overview && inParking(player.x, player.z);
+    const visible = !overview && (inParking(player.x, player.z) || inCamping(player.x, player.z));
     const changed = yard.visible !== visible;
     yard.visible = visible;
     grove.visible = !visible;

@@ -21,6 +21,7 @@ import { addParking } from './parking.js';
 import { addVip } from './vip.js';
 import { onVipGround, vipGate } from './vip-layout.js';
 import { addBarberTent } from './barber.js';
+import { addCamping } from './camping.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -683,6 +684,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
   const animatePaintball = addPaintballEffects(THREE, scene, paintball, reduceMotion);
   const updateBackstage = addBackstage(THREE, scene, evergreen);
   const updateParking = addParking(THREE, scene, evergreen);
+  const updateCamping = addCamping(THREE, scene, evergreen, reduceMotion);
   const updateVip = addVip(THREE, scene, evergreen, reduceMotion);
   const updateBarber = addBarberTent(THREE, scene, reduceMotion);
   const pickup = new THREE.Group();
@@ -711,6 +713,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     rig.update(player, elapsed);
     const backstageChanged = updateBackstage(player, rig.overview, paintball.manager, reduceMotion);
     const parkingChanged = updateParking(player, rig.overview, paintball.tourManager);
+    const campingChanged = updateCamping(player, rig.overview, paintball.groupie);
     const vipChanged = updateVip(player, rig.overview, time, elapsed, paintball.bookingAgent);
     const barberChanged = updateBarber(player, rig.overview, time, paintball.prAgent);
     const privatePosition = hiddenAreaAt(player.x, player.z, player.barberElevation);
@@ -742,7 +745,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     }
     animateLights(reduceMotion ? 0 : time, player);
     animateGroundLight(reduceMotion ? 0 : time);
-    if (backstageChanged || parkingChanged || vipChanged || barberChanged || time - lastShadow >= 1 / 18) {
+    if (backstageChanged || parkingChanged || campingChanged || vipChanged || barberChanged || time - lastShadow >= 1 / 18) {
       renderer.shadowMap.needsUpdate = true;
       lastShadow = time;
     }
