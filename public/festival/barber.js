@@ -255,7 +255,8 @@ export function addBarberTent(THREE, scene, reduceMotion) {
     const near = !overview && player.z >= barberStairs.south && player.z <= barberStairs.south + 6 &&
       player.x > barberStairs.left - 3 && player.x < barberStairs.right + 3;
     const changed = room.visible !== inside;
-    gate.visible = stairs.visible = inside || near;
+    gate.visible = !overview && (inside || Math.hypot(player.x - mid, player.z - barberGate.z) < 11);
+    stairs.visible = inside || near;
     room.visible = inside;
     if (!inside) return changed;
     if (!requested) {

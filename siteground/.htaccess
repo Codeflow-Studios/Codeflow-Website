@@ -14,6 +14,9 @@ DirectoryIndex index.html index.php
 
 <IfModule mod_rewrite.c>
 RewriteEngine On
+# Send direct HTML links to the festival entry point that browsers revalidate.
+RewriteCond %{THE_REQUEST} \s/+festival/index\.html[?\s] [NC]
+RewriteRule ^festival/index\.html$ /festival/ [R=302,L]
 RewriteRule ^(admin(?:/.*)?)$ https://codeflow-studios-production.up.railway.app/$1 [R=302,L]
 RewriteRule ^shop/?$ https://codeflowshop.myshopify.com/ [R=302,L]
 RewriteRule ^nightly-build-club/?$ /flow-community/ [R=301,L]
