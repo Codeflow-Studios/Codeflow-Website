@@ -172,22 +172,59 @@ export function addBarberTent(THREE, scene, reduceMotion) {
   patient.name = 'PR-agent';
   patient.position.copy(chair.position);
   room.add(patient);
-  const torso = part(patient, round, '#ded8bf', -.30, 1.065, 0, .91, .39, .69);
-  torso.rotation.z = -.465;
-  box(patient, '#829da3', .145, .946, 0, .31, .07, .64).rotation.z = -.19;
-  for (const side of [-1, 1]) {
-    rail(patient, '#424f66', [.28, .895, side * .185], [.69, .827, side * .175], .235);
-    const shin = part(patient, round, '#475468', .88, .682, side * .176, .58, .244, .239);
-    shin.rotation.z = -.47;
-    part(patient, round, '#292c36', 1.16, .51, side * .18, .40, .20, .232);
-    part(patient, round, '#968176', 1.17, .448, side * .18, .396, .071, .235);
+  const cloth = '#3e5561', fold = '#57727a', trousers = '#3e4b61', shoe = '#34333b', skin = '#bd8967';
+  // Cross sections follow the reclined spine and the bent knee so the silhouette stays continuous.
+  function modelFromCrossSections(color, sections) {
+    const geometry = new THREE.BufferGeometry();
+    const vertices = [], faces = [], sides = 14;
+    for (const [x, y, z, rise, width] of sections) for (let i = 0; i < sides; i++) {
+      const angle = i * Math.PI * 2 / sides;
+      vertices.push(x, y + Math.cos(angle) * rise, z + Math.sin(angle) * width);
+    }
+    for (let row = 0; row < sections.length - 1; row++) for (let i = 0; i < sides; i++) {
+      const a = row * sides + i, b = row * sides + ((i + 1) % sides);
+      faces.push(a, b, a + sides, b, b + sides, a + sides);
+    }
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.setIndex(faces);
+    geometry.computeVertexNormals();
+    return part(patient, geometry, color, 0, 0, 0, 1, 1, 1);
   }
-  const neck = part(patient, round, '#bd8966', -.62, 1.21, 0, .32, .23, .25);
-  neck.rotation.z = -.45;
-  const mannequin = part(patient, round, '#b88262', -.75, 1.357, 0, .38, .41, .35);
-  const portrait = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .08, toneMapped: false, rotation: .26 }));
+  modelFromCrossSections(cloth, [
+    [-.713, 1.295, 0, .012, .015], [-.65, 1.24, 0, .11, .14], [-.51, 1.175, 0, .17, .293],
+    [-.28, 1.06, 0, .165, .336], [-.035, .951, 0, .183, .33], [.25, .897, 0, .178, .34],
+    [.51, .877, 0, .145, .318], [.72, .848, 0, .10, .295], [.765, .827, 0, .034, .235], [.785, .811, 0, .003, .008],
+  ]);
+  const collar = part(patient, tube, '#e0ceac', -.633, 1.277, 0, .260, .044, .309);
+  collar.rotation.z = .92;
+  for (const side of [-1, 1]) {
+    const z = side * .181, bend = side > 0 ? .035 : -.023;
+    modelFromCrossSections(trousers, [
+      [.16, .823,z, .08, .092], [.34, .817,z, .122, .139], [.60, .784,z, .125, .132],
+      [.71, .761 + bend,z, .119, .114], [.88, .674 + bend,z + side * .014, .103, .104],
+      [1.08, .535 + bend,z + side * .026, .083, .084], [1.145, .477 + bend,z + side * .026, .068, .078], [1.16, .47 + bend,z + side * .026, .007, .008],
+    ]);
+    rail(patient, '#697289', [.64, .817 + bend,z + side * .108], [.87, .726 + bend,z + side * .108], .015);
+    rail(patient, '#697289', [.87, .726 + bend,z + side * .108], [1.08, .576 + bend,z + side * .10], .015);
+    const boot = part(patient, round, shoe, 1.17, .461 + bend, z + side * .025, .317, .226, .229);
+    boot.rotation.z = -.39;
+    part(patient, round, '#b39b7f', 1.205, .393 + bend, z + side * .028, .31, .075, .234).rotation.z = -.32;
+    for (let i = 0; i < 3; i++) box(patient, '#817e81', 1.136 + i * .047, .547 - i * .015 + bend,
+      z + side * .029, .019, .012, .112).rotation.z = -.33;
+    rail(patient, cloth, [-.52, 1.189,side * .263], [-.151, 1.009,side * .347], .17);
+    part(patient, round, cloth, -.149, 1.009, side * .346, .197, .155, .164);
+    rail(patient, fold, [-.139, 1.011,side * .348], [.244, 1.017,side * .371], .133);
+    part(patient, round, skin, .310, 1.025, side * .372, .151, .093, .132).rotation.y = side * .14;
+    part(patient, round, skin, .352, 1.011, side * .324, .088, .066, .066);
+    rail(patient, '#819490', [-.47, 1.24,side * .227], [.04, 1.08,side * .262], .012);
+    rail(patient, '#819490', [.04, 1.08,side * .262], [.59, .971,side * .248], .010);
+  }
+  const neck = part(patient, round, skin, -.65, 1.237, 0, .29, .208, .232);
+  neck.rotation.z = -.47;
+  const mannequin = part(patient, round, '#b88262', -.774, 1.344, 0, .34, .39, .32);
+  const portrait = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .08, toneMapped: false, rotation: .34 }));
   portrait.name = 'PR-agent photo';
-  portrait.position.set(-.72, 1.38, .105);
+  portrait.position.set(-.764, 1.369, .112);
   portrait.visible = false;
   patient.add(portrait);
 
@@ -261,7 +298,7 @@ export function addBarberTent(THREE, scene, reduceMotion) {
     if (!inside) return changed;
     if (!requested) {
       requested = true;
-      loadCutout(portrait, 'pr-agent-source.png', [295, 10, 865, 1296], .54, mannequin);
+      loadCutout(portrait, 'pr-agent-source.png', [295, 10, 865, 1296], .49, mannequin);
       loadCutout(razor, 'barber-razor-source.png', [186, 130, 1005, 2045], .33, razorFallback, true);
     }
     const oscillation = reduceMotion ? 0 : Math.sin(time * 5.6);
@@ -274,7 +311,7 @@ export function addBarberTent(THREE, scene, reduceMotion) {
     const shake = reduceMotion ? 0 : impact * Math.sin((managerReactionTime - reaction.react) * 74);
     patient.position.set(chair.position.x, chair.position.y + Math.abs(shake) * .034, chair.position.z + shake * .059);
     patient.rotation.set(shake * .054, shake * .087, shake * .049);
-    portrait.material.rotation = .26 + shake * .10;
+    portrait.material.rotation = .34 + shake * .10;
     return changed;
   };
 }
