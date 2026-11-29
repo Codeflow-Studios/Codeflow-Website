@@ -1,5 +1,6 @@
 import { campingLamps, campingLane, campingRails, campsite, campingTents, groupieTent, inCamping } from './camping-layout.js';
 import { managerReactionTime } from './paintball.js';
+import { addAreaCharacters } from './characters.js';
 
 const profiles = {
   ridge: [[-.5, 0], [-.43, .30], [0, 1], [.43, .30], [.5, 0]],
@@ -7,7 +8,7 @@ const profiles = {
   tunnel: [[-.5, 0], [-.49, .49], [-.39, .79], [-.20, .97], [0, 1], [.20, .97], [.39, .79], [.49, .49], [.5, 0]],
 };
 
-export function addCamping(THREE, scene, spruce, reduceMotion) {
+export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers) {
   const yard = new THREE.Group(), grove = new THREE.Group(), fringe = new THREE.Group();
   yard.name = 'Secret campsite';
   grove.name = 'Camping woodland cover';
@@ -289,33 +290,35 @@ export function addCamping(THREE, scene, spruce, reduceMotion) {
   stain.material = new THREE.MeshBasicMaterial({ toneMapped: false });
   stain.visible = false;
 
-  let requested = false;
-  return function update(player, overview, reaction) {
+  const campers = new THREE.Group();
+  campers.name = 'Camping walkers';
+  yard.add(campers);
+  const animateCrowd = addAreaCharacters(THREE, campers, walkers, reduceMotion);
+  new THREE.ImageLoader(loading).load(new URL('./avatars/groupie-source.png', import.meta.url).href, source => {
+    const width = 1408, height = 1170;
+    const map = canvasTexture(width, height, ctx => {
+      ctx.drawImage(source, 54, 288, width, height, 0, 0, width, height);
+      const pixels = ctx.getImageData(0, 0, width, height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const white = Math.min(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]);
+        if (white > 239) pixels.data[i + 3] = Math.round(255 * (255 - white) / 16);
+      }
+      ctx.putImageData(pixels, 0, 0);
+    });
+    portrait.scale.set(.61 * width / height, .61, 1);
+    portrait.material.map = map;
+    portrait.material.needsUpdate = true;
+    portrait.visible = true;
+    head.visible = false;
+  });
+
+  return function update(player, overview, reaction, time) {
     const inside = !overview && inCamping(player.x, player.z);
     const changed = yard.visible !== inside;
     yard.visible = inside;
     grove.visible = !inside;
     if (!inside) return changed;
-    if (!requested) {
-      requested = true;
-      new THREE.ImageLoader().load(new URL('./avatars/groupie-source.png', import.meta.url).href, source => {
-        const width = 1408, height = 1170;
-        const map = canvasTexture(width, height, ctx => {
-          ctx.drawImage(source, 54, 288, width, height, 0, 0, width, height);
-          const pixels = ctx.getImageData(0, 0, width, height);
-          for (let i = 0; i < pixels.data.length; i += 4) {
-            const white = Math.min(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]);
-            if (white > 239) pixels.data[i + 3] = Math.round(255 * (255 - white) / 16);
-          }
-          ctx.putImageData(pixels, 0, 0);
-        });
-        portrait.scale.set(.61 * width / height, .61, 1);
-        portrait.material.map = map;
-        portrait.material.needsUpdate = true;
-        portrait.visible = true;
-        head.visible = false;
-      });
-    }
+    animateCrowd(time);
     const energy = reaction.react / managerReactionTime;
     const flutter = reduceMotion ? 0 : energy * Math.sin((managerReactionTime - reaction.react) * 78);
     groupie.position.set(flutter * .052, Math.abs(flutter) * .052, 0);

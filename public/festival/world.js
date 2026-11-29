@@ -14,12 +14,14 @@ import { paintballHover } from './paintball.js';
 import { addPaintballEffects } from './paintball-visuals.js';
 import { createPerformer } from './performer-model.js';
 import { createFestivalAtmosphere } from './console-lighting.js';
-import { onBackstageGround, rearGate } from './backstage-layout.js';
+import { managerSeat, onBackstageGround, rearGate } from './backstage-layout.js';
 import { addBackstage } from './backstage.js';
-import { onParkingGround, parkingGate } from './parking-layout.js';
+import { onParkingGround, parkingGate, tourManagerAnchor } from './parking-layout.js';
 import { addParking } from './parking.js';
 import { addVip } from './vip.js';
-import { onVipGround, vipGate } from './vip-layout.js';
+import { bookingAgent, onVipGround, vipDeck, vipGate } from './vip-layout.js';
+import { barberChair, barberDeck } from './barber-layout.js';
+import { groupieTent } from './camping-layout.js';
 import { addBarberTent } from './barber.js';
 import { addCamping } from './camping.js';
 import { createWheelCabin } from './wheel-cabin.js';
@@ -246,8 +248,10 @@ export function createWorld(container, reduceMotion, paintball, service) {
     return mesh;
   }
 
-  function sign(text, x, y, z, w, h, background, foreground = '#141a23', ground = false, yaw = 0) {
-    const texture = makeTexture(text.length * 8 + 12, 12, (ctx, width, height) => {
+  function sign(text, x, y, z, w, h, background, foreground = '#141a23', ground = false, yaw = 0, density = 1) {
+    const width = text.length * 8 + 12, height = 12;
+    const texture = makeTexture(width * density, height * density, ctx => {
+      ctx.scale(density, density);
       if (background) {
         ctx.fillStyle = background;
         ctx.fillRect(0, 0, width, height);
@@ -504,8 +508,8 @@ export function createWorld(container, reduceMotion, paintball, service) {
   for (const side of [-1, 1]) {
     const z = 41.42 + side * .411;
     const yaw = side < 0 ? Math.PI : 0;
-    sign('INGANG', 1.75, 5.01, z, 3.83, .78, null, '#daef98', false, yaw);
-    sign('PARKING', -4.72, 5.01, z, 3.18, .57, null, '#daef98', false, yaw);
+    sign('INGANG', 1.75, 5.02, z, 6.15, .92, '#171624', '#f5ffd0', false, yaw, 4);
+    sign('PARKING', -4.72, 5.02, z, 3.21, .90, '#202521', '#f5ffd0', false, yaw, 4);
   }
   sign('SKUMIC', 0, .063, 24.9, 8.9, 2, null, '#dbd4be', true);
 
@@ -681,13 +685,18 @@ export function createWorld(container, reduceMotion, paintball, service) {
 
   const animateStage = addStageArt(THREE, scene, venues, reduceMotion);
   const animateScenery = addScenery(THREE, scene, reduceMotion);
-  const animateCharacters = addCharacters(THREE, scene, reduceMotion, paintball.walkers, bar.staff);
+  const festivalWalkers = paintball.walkers.filter(walker => walker.area === null);
+  const campingWalkers = paintball.walkers.filter(walker => walker.area === 'camping');
+  const animateCharacters = addCharacters(THREE, scene, reduceMotion, festivalWalkers, bar.staff);
   const animatePaintball = addPaintballEffects(THREE, scene, paintball, reduceMotion);
-  const updateBackstage = addBackstage(THREE, scene, evergreen);
-  const updateParking = addParking(THREE, scene, evergreen);
-  const updateCamping = addCamping(THREE, scene, evergreen, reduceMotion);
-  const updateVip = addVip(THREE, scene, evergreen, reduceMotion);
-  const updateBarber = addBarberTent(THREE, scene, reduceMotion);
+  const loading = new THREE.LoadingManager();
+  const portraitsReady = new Promise(resolve => { loading.onLoad = resolve; });
+  const updateBackstage = addBackstage(THREE, scene, evergreen, loading);
+  const updateParking = addParking(THREE, scene, evergreen, loading);
+  const updateCamping = addCamping(THREE, scene, evergreen, reduceMotion, loading, campingWalkers);
+  const updateVip = addVip(THREE, scene, evergreen, reduceMotion, loading);
+  const updateBarber = addBarberTent(THREE, scene, reduceMotion, loading);
+  const wheelCabin = createWheelCabin(THREE, reduceMotion, loading);
   const pickup = new THREE.Group();
   pickup.scale.setScalar(1.24);
   scene.add(pickup);
@@ -702,7 +711,6 @@ export function createWorld(container, reduceMotion, paintball, service) {
   scene.add(gateRing);
 
   let lastShadow = -Infinity;
-  let wheelCabin;
 
   function resize() {
     width = Math.max(1, container.clientWidth);
@@ -711,13 +719,64 @@ export function createWorld(container, reduceMotion, paintball, service) {
     resizeGlow(pixelRenderer.resize(width, height));
   }
 
+  function setSecretAreas(player, overview, time, elapsed, view) {
+    const backstageChanged = updateBackstage(player, overview, paintball.manager, reduceMotion);
+    const parkingChanged = updateParking(player, overview, paintball.tourManager);
+    const campingChanged = updateCamping(player, overview, paintball.groupie, time);
+    const vipChanged = updateVip(player, overview, time, elapsed, paintball.bookingAgent, view);
+    const barberChanged = updateBarber(player, overview, time, paintball.prAgent, view);
+    return backstageChanged || parkingChanged || campingChanged || vipChanged || barberChanged;
+  }
+
+  async function prepare(player) {
+    await portraitsReady;
+    const textures = new Set();
+    for (const source of [scene, wheelCabin.scene]) source.traverse(({ material }) => {
+      for (const surface of [].concat(material || [])) if (surface.map) textures.add(surface.map);
+    });
+    for (const texture of textures) renderer.initTexture(texture);
+
+    // Prepare each lighting configuration and upload nearby geometry offscreen while the game loads.
+    const target = new THREE.WebGLRenderTarget(2, 2);
+    const view = new THREE.PerspectiveCamera(94, 1.5, .1, 140);
+    const spots = [
+      { ...managerSeat, y: 0 },
+      { ...tourManagerAnchor, y: 0 },
+      { ...groupieTent, y: 0 },
+      { ...bookingAgent, y: vipDeck.height },
+      { ...barberChair, y: barberDeck.height, barberElevation: barberDeck.height },
+      { ...player, y: 0 },
+    ];
+    async function warm(source, viewCamera) {
+      await renderer.compileAsync(source, viewCamera);
+      renderer.setRenderTarget(target);
+      try { renderer.render(source, viewCamera); }
+      finally { renderer.setRenderTarget(null); }
+    }
+    try {
+      for (const spot of spots) {
+        const { x, y, z } = spot;
+        view.position.set(x + 6, y + 13, z + 13);
+        view.lookAt(x, y + 1, z);
+        view.updateMatrixWorld();
+        setSecretAreas({ barberElevation: null, ...spot }, false, 0, 0, view);
+        await warm(scene, view);
+      }
+      wheelCabin.resize(width / height);
+      for (const artist of ['gauthier', 'matar']) {
+        wheelCabin.reset(artist);
+        wheelCabin.update(0);
+        await warm(wheelCabin.scene, wheelCabin.camera);
+      }
+    } finally {
+      setSecretAreas(player, rig.overview, 0, 0, camera);
+      target.dispose();
+    }
+  }
+
   function frame(player, elapsed, time, marked, nearby) {
     rig.update(player, elapsed);
-    const backstageChanged = updateBackstage(player, rig.overview, paintball.manager, reduceMotion);
-    const parkingChanged = updateParking(player, rig.overview, paintball.tourManager);
-    const campingChanged = updateCamping(player, rig.overview, paintball.groupie);
-    const vipChanged = updateVip(player, rig.overview, time, elapsed, paintball.bookingAgent);
-    const barberChanged = updateBarber(player, rig.overview, time, paintball.prAgent);
+    const areasChanged = setSecretAreas(player, rig.overview, time, elapsed, camera);
     const privatePosition = hiddenAreaAt(player.x, player.z, player.barberElevation);
     const visibleArea = rig.overview ? null : privatePosition;
     playerModels.visible = !rig.overview || !privatePosition;
@@ -747,7 +806,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     }
     animateLights(reduceMotion ? 0 : time, player);
     animateGroundLight(reduceMotion ? 0 : time);
-    if (backstageChanged || parkingChanged || campingChanged || vipChanged || barberChanged || time - lastShadow >= 1 / 18) {
+    if (areasChanged || time - lastShadow >= 1 / 18) {
       renderer.shadowMap.needsUpdate = true;
       lastShadow = time;
     }
@@ -762,7 +821,6 @@ export function createWorld(container, reduceMotion, paintball, service) {
   }
 
   function openWheelCabin(artist) {
-    wheelCabin ??= createWheelCabin(THREE, reduceMotion);
     wheelCabin.reset(artist);
     return wheelCabin;
   }
@@ -773,5 +831,5 @@ export function createWorld(container, reduceMotion, paintball, service) {
   }
 
   resize();
-  return { resize, frame, project, rig, openWheelCabin, frameWheelCabin };
+  return { resize, frame, project, rig, prepare, openWheelCabin, frameWheelCabin };
 }

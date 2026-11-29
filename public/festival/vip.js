@@ -1,6 +1,7 @@
-import { addVipCharacters } from './characters.js';
+import { addAreaCharacters } from './characters.js';
 import { managerReactionTime } from './paintball.js';
 import { bookingAgent, inVip, vipBar, vipDeck, vipDeckRails, vipFloorHeight, vipGate, vipLanding, vipStairs } from './vip-layout.js';
+import { foregroundPortrait } from './portrait.js';
 
 const barService = { side: null, started: -Infinity };
 const guestRoutes = [
@@ -10,7 +11,7 @@ const guestRoutes = [
   [[-57.5, 25.1], [-56.4, 28.4], [-54.4, 24.4], [-54.52, 18.2], [-57.5, 16.7]],
 ];
 
-export function addVip(THREE, scene, spruce, reduceMotion) {
+export function addVip(THREE, scene, spruce, reduceMotion, loading) {
   const deck = new THREE.Group();
   const entrance = new THREE.Group();
   const forest = new THREE.Group();
@@ -178,7 +179,7 @@ export function addVip(THREE, scene, spruce, reduceMotion) {
     heading: Math.PI / 2, size: 2.26 + i * .08, outfit: [3, 6][i], phase: i * .42, barSide: 'vip', barService }));
   const guests = guestRoutes.map((route, i) => ({ x: route[0][0], y: height + .04, z: route[0][1], heading: 0,
     size: 2.12 + i * .065, outfit: [2, 5, 1, 6][i], strolling: true, walking: true, pace: .68 + i * .13, phase: i * 2.7, stop: 1 }));
-  const animateCrowd = addVipCharacters(THREE, deck, [...staff, ...guests], reduceMotion);
+  const animateCrowd = addAreaCharacters(THREE, deck, [...staff, ...guests], reduceMotion);
   function walkGuests(dt) {
     for (const [i, actor] of guests.entries()) {
       const route = guestRoutes[i];
@@ -289,7 +290,26 @@ export function addVip(THREE, scene, spruce, reduceMotion) {
   photo.position.set(0, .025, .071);
   photo.visible = false;
   head.add(photo);
-  let requested = false;
+  const positionPortrait = foregroundPortrait(THREE, photo, .29);
+  new THREE.ImageLoader(loading).load(new URL('./avatars/booking-agent-source.png', import.meta.url).href, image => {
+    const width = 1250, height = 1430;
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 40, 594, width, height, 0, 0, width, height);
+    const pixels = ctx.getImageData(0, 0, width, height);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const white = Math.min(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]);
+      if (white > 240) pixels.data[i + 3] = Math.round(255 * (255 - white) / 15);
+    }
+    ctx.putImageData(pixels, 0, 0);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    photo.material.map = map;
+    photo.material.needsUpdate = true;
+    photo.scale.set(.56 * width / height, .56, 1);
+    photo.visible = true;
+    fallback.visible = false;
+  });
 
   const drops = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.06), new THREE.MeshBasicMaterial({ color: '#f5d64e' }), 35);
   drops.name = 'Bookingsagent stream';
@@ -328,35 +348,13 @@ export function addVip(THREE, scene, spruce, reduceMotion) {
     drops.instanceMatrix.needsUpdate = splash.instanceMatrix.needsUpdate = true;
   }
 
-  return function update(player, overview, time, dt, reaction) {
+  return function update(player, overview, time, dt, reaction, camera) {
     const visible = !overview && inVip(player.x, player.z);
     const changed = deck.visible !== visible;
     deck.visible = visible;
     entrance.visible = !overview && player.x < -42 && player.z > 31;
     forest.visible = !visible;
     if (!visible) return changed;
-    if (!requested) {
-      requested = true;
-      new THREE.ImageLoader().load(new URL('./avatars/booking-agent-source.png', import.meta.url).href, image => {
-        const width = 1250, height = 1430;
-        const canvas = Object.assign(document.createElement('canvas'), { width, height });
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(image, 40, 594, width, height, 0, 0, width, height);
-        const pixels = ctx.getImageData(0, 0, width, height);
-        for (let i = 0; i < pixels.data.length; i += 4) {
-          const white = Math.min(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]);
-          if (white > 240) pixels.data[i + 3] = Math.round(255 * (255 - white) / 15);
-        }
-        ctx.putImageData(pixels, 0, 0);
-        const map = new THREE.CanvasTexture(canvas);
-        map.colorSpace = THREE.SRGBColorSpace;
-        photo.material.map = map;
-        photo.material.needsUpdate = true;
-        photo.scale.set(.56 * width / height, .56, 1);
-        photo.visible = true;
-        fallback.visible = false;
-      });
-    }
     const strength = reaction.react / managerReactionTime;
     const twitch = reduceMotion ? 0 : strength * Math.sin((managerReactionTime - reaction.react) * 67);
     pelvis.rotation.set(.07 + twitch * .18, -.08 + twitch * .14, .045 + twitch * .12);
@@ -367,6 +365,7 @@ export function addVip(THREE, scene, spruce, reduceMotion) {
     if (stain.visible) stain.material.color.set(reaction.color);
     head.rotation.set(.17 * twitch, .23 * twitch, -.20 * twitch);
     photo.material.rotation = -.12 * twitch;
+    positionPortrait(camera);
     walkGuests(dt);
     animateCrowd(time);
     stream(reduceMotion ? 0 : time, twitch);

@@ -410,6 +410,78 @@ body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
   font: 700 14px/1 var(--pixel);
 }
 #drop-paintball:hover { border-color: var(--lime); }
+@media (pointer: fine) {
+  .play-button kbd, #drop-paintball kbd, .wheel-actions kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.65em;
+    min-height: 1.50em;
+    padding: 1px 3px;
+    border: 1px solid #eaf3a2;
+    background: #29253b;
+    color: #f7fbcf;
+    box-shadow: 0 1px 0 #100d1a;
+    font: 750 13px/1 ui-monospace, Consolas, monospace;
+    letter-spacing: 0;
+  }
+  #drop-paintball kbd { margin-right: .16em; }
+}
+.quest-panel {
+  width: max-content;
+  max-width: min(47vw, 245px);
+  margin-top: 9px;
+  padding: 5px 7px 6px;
+  background: #151422d9;
+  color: #dafa83;
+  font: 700 clamp(.67rem, 2.55vw, .89rem)/1.14 var(--pixel), monospace;
+}
+.quest-panel h2 {
+  margin: 0 0 3px;
+  color: var(--paper);
+  font: inherit;
+  font-size: 1.12em;
+}
+.quest-panel ul { margin: 0; padding: 0; list-style: none; }
+.quest-panel li { display: flex; align-items: baseline; gap: .43em; }
+.quest-square {
+  display: inline-block;
+  width: .59em;
+  height: .59em;
+  border: 1px solid currentColor;
+  flex: none;
+}
+.quest-complete .quest-square { background: currentColor; }
+.quest-complete span:last-child { text-decoration: line-through; text-decoration-thickness: .13em; }
+.quest-notice {
+  position: fixed;
+  z-index: 8;
+  top: 45%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 30px);
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: .64em .91em;
+  border: 2px solid #e2fa82;
+  background: #1a1631;
+  color: #edffa2;
+  box-shadow: 0 0 23px #dafa8360, 4px 5px 0 #0d0b20;
+  font: 700 clamp(1.08rem, 4vw, 2.2rem)/1.15 var(--pixel), monospace;
+  text-align: center;
+  pointer-events: none;
+}
+#wheel-dialog .quest-notice { top: 51%; }
+.quest-reveal { animation: quest-reveal 4.5s ease both; }
+@keyframes quest-reveal {
+  0% { opacity: 0; transform: translate(-50%, -29%) scale(.82); }
+  5% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+  12%, 92% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .quest-reveal { animation: none; } }
+@media (max-height: 520px) {
+  .quest-panel { grid-area: 5 / 1 / auto / -1; margin-top: 4px; padding-block: 3px; }
+}
 @media (pointer: coarse) {
   .paint-hud { gap: 5px; }
   .paint-hud kbd { display: none; }

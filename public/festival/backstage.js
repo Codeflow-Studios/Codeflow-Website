@@ -2,7 +2,7 @@ import { backstageBar, backstageCabins, backstageFences, backstagePassages, back
   inBackstage, managerCabin, managerSeat, onBackstageGround } from './backstage-layout.js';
 import { managerReactionTime } from './paintball.js';
 
-export function addBackstage(THREE, scene, spruce) {
+export function addBackstage(THREE, scene, spruce, loading) {
   const yard = new THREE.Group();
   yard.name = 'Backstage interiors';
   yard.visible = false;
@@ -282,7 +282,6 @@ export function addBackstage(THREE, scene, spruce) {
   portrait.position.set(0, .101, .19);
   portrait.visible = false;
   head.add(portrait);
-  let portraitRequested = false;
   const arms = [];
   for (const side of [-1, 1]) {
     fixture(seated, bush, denim, side * .23, -.015, .33, .34, .33, .80);
@@ -329,24 +328,22 @@ export function addBackstage(THREE, scene, spruce) {
     }
   }
 
+  new THREE.TextureLoader(loading).load(new URL('./avatars/manager-face.png', import.meta.url).href, map => {
+    map.colorSpace = THREE.SRGBColorSpace;
+    const height = .74;
+    portrait.scale.set(height * map.image.width / map.image.height, height, 1);
+    portrait.material.map = map;
+    portrait.material.needsUpdate = true;
+    portrait.visible = true;
+    fallbackHead.visible = false;
+  });
+
   return function update(player, overview, manager, reduceMotion) {
     const visible = !overview && inBackstage(player.x, player.z);
     const changed = yard.visible !== visible;
     yard.visible = visible;
     grove.visible = !yard.visible;
     if (!yard.visible) return changed;
-    if (!portraitRequested) {
-      portraitRequested = true;
-      new THREE.TextureLoader().load(new URL('./avatars/manager-face.png', import.meta.url).href, map => {
-        map.colorSpace = THREE.SRGBColorSpace;
-        const height = .74;
-        portrait.scale.set(height * map.image.width / map.image.height, height, 1);
-        portrait.material.map = map;
-        portrait.material.needsUpdate = true;
-        portrait.visible = true;
-        fallbackHead.visible = false;
-      });
-    }
     const energy = manager.react / managerReactionTime;
     const age = managerReactionTime - manager.react;
     const shake = energy * Math.sin(age * 85);

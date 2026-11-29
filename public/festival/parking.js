@@ -11,7 +11,7 @@ const vehicleCabins = {
   pickup: { front: -.30, rear: .10, rake: .12, lift: .58 },
 };
 
-export function addParking(THREE, scene, spruce) {
+export function addParking(THREE, scene, spruce, loading) {
   const yard = new THREE.Group();
   yard.name = 'Secret parking';
   yard.visible = false;
@@ -342,29 +342,36 @@ export function addParking(THREE, scene, spruce) {
   manager.name = 'Tourmanager';
   manager.position.set(tourManagerAnchor.x, tourManagerAnchor.y, tourManagerAnchor.z);
   const clothes = '#92784a', briefs = '#e6d8bd', denim = '#4b536a', skin = '#dca580';
-  const cloth = new THREE.MeshStandardMaterial({ roughness: .98 });
-  function character(shape, color, px, py, pz, w, h, d) {
-    const limb = part(manager, shape, color, px, py, pz, w, h, d);
-    limb.material = cloth.clone();
-    limb.material.color.set(color);
-    delete limb.userData.tint;
-    return limb;
-  }
-  function limb(color, a, b, diameter) {
-    const mesh = rod(manager, color, a, b, diameter);
-    mesh.material = cloth.clone();
-    mesh.material.color.set(color);
+  const figure = new THREE.SphereGeometry(.5, 18, 12);
+  const cloth = new Map();
+  function clothing(mesh, color) {
+    if (!cloth.has(color)) cloth.set(color, new THREE.MeshStandardMaterial({ color, roughness: .9 }));
+    mesh.material = cloth.get(color);
     delete mesh.userData.tint;
     return mesh;
   }
+  function character(shape, color, px, py, pz, w, h, d) {
+    return clothing(part(manager, shape, color, px, py, pz, w, h, d), color);
+  }
+  function limb(color, a, b, diameter) {
+    return clothing(rod(manager, color, a, b, diameter), color);
+  }
   // The fabric loops over the bracket and widens into the fully covered shorts.
   for (const side of [-1, 1]) limb(briefs, [side * .09, .055, 0], [side * .26, -1.13, .11], .11);
-  character(foliage, briefs, 0, -1.17, .21, .69, .46, .55);
-  character(cube, '#815575', 0, -1.01, .22, .62, .11, .43);
-  character(foliage, clothes, .04, -1.43, .49, .75, .60, .77).rotation.x = -1;
+  character(figure, denim, 0, -1.29, .17, .67, .37, .50);
+  character(figure, briefs, 0, -1.16, .21, .72, .37, .55);
+  character(figure, '#815575', 0, -1.03, .22, .66, .13, .49);
+  character(figure, '#77613e', .012, -1.39, .32, .63, .48, .48).rotation.x = -1;
+  const torso = character(figure, clothes, .035, -1.44, .58, .72, .43, .69);
+  torso.rotation.x = -.60;
+  limb('#aa8a57', [.02, -1.635, .34], [.07, -1.605, .76], .023);
+  for (const side of [-1, 1]) {
+    limb('#a99265', [side * .17, -1.631, .49], [side * .213, -1.626, .65], .032);
+  }
   const stain = character(foliage, '#ffffff', -.10, -1.42, .81, .23, .16, .045);
   stain.visible = false;
-  character(cylinder, skin, .075, -1.53, .87, .22, .22, .24).rotation.x = Math.PI / 2;
+  limb('#b39a72', [.058, -1.49, .82], [.066, -1.52, .92], .25);
+  limb(skin, [.066, -1.52, .89], [.077, -1.49, 1.08], .193);
   function joint(x, y, z, pieces) {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, z);
@@ -375,53 +382,64 @@ export function addParking(THREE, scene, spruce) {
   const arms = [], legs = [];
   for (const side of [-1, 1]) {
     const spread = side * .22;
+    const knee = [spread * 1.57, -1.85, -.02 + .15 * side];
+    const ankle = [spread * 1.72, -2.32 + .12 * side, .13];
+    const shoe = character(figure, '#30303b', ankle[0], ankle[1] - .06, .24, .27, .24, .46);
+    shoe.rotation.y = side * .18;
     legs.push(joint(spread, -1.29, .13, [
-      limb(denim, [spread, -1.29, .13], [spread * 1.57, -1.85, -.02 + .15 * side], .30),
-      limb(denim, [spread * 1.57, -1.85, -.02 + .15 * side], [spread * 1.72, -2.32 + .12 * side, .13], .23),
-      character(foliage, '#302f3c', spread * 1.72, -2.36 + .12 * side, .24, .25, .20, .45),
+      limb(denim, [spread, -1.29, .13], knee, .285),
+      character(figure, denim, ...knee, .29, .31, .29),
+      limb('#414a60', knee, ankle, .222),
+      limb('#737789', [knee[0] + side * .115, knee[1] - .04, knee[2]], [ankle[0] + side * .09, ankle[1] + .04, ankle[2]], .024),
+      character(figure, '#b7a693', ankle[0], ankle[1] - .135, .251, .28, .095, .47).rotateY(side * .18),
+      shoe,
     ]));
+    const elbow = [spread * 1.89, -1.82 + .14 * side, .81];
+    const wrist = [spread * 1.69, -2.04 + .21 * side, .987];
     arms.push(joint(spread * 1.53, -1.44, .66, [
-      limb(clothes, [spread * 1.53, -1.44, .66], [spread * 1.89, -1.82 + .14 * side, .81], .23),
-      limb(clothes, [spread * 1.89, -1.82 + .14 * side, .81], [spread * 1.69, -2.04 + .21 * side, .98], .17),
-      character(foliage, skin, spread * 1.69, -2.06 + .21 * side, .99, .18, .21, .16),
+      character(figure, clothes, spread * 1.47, -1.474, .68, .26, .26, .26),
+      limb(clothes, [spread * 1.53, -1.44, .66], elbow, .229),
+      character(figure, '#877047', ...elbow, .205, .207, .198),
+      limb(clothes, elbow, wrist, .161),
+      character(figure, '#695937', ...wrist, .182, .105, .159),
+      character(figure, skin, wrist[0] - side * .022, wrist[1] - .093, wrist[2] + .026, .155, .195, .141),
+      character(figure, '#c08d70', wrist[0] - side * .082, wrist[1] - .083, wrist[2] + .028, .061, .093, .069),
     ]));
   }
-  const fallback = character(foliage, skin, .08, -1.53, .98, .55, .64, .54);
-  const portrait = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .045, toneMapped: false }));
+  const fallback = character(figure, skin, .08, -1.48, 1.09, .54, .63, .51);
+  const portrait = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .055, toneMapped: false }));
   portrait.name = 'Tourmanager photo';
-  portrait.position.set(.08, -1.39, 1.26);
+  portrait.position.set(.045, -1.375, 1.14);
+  portrait.center.set(.53, .274);
   portrait.visible = false;
   manager.add(portrait);
   yard.add(manager);
 
   for (const root of [yard, grove, fringe]) batch(root, root === yard);
-  let requested = false;
+  new THREE.ImageLoader(loading).load(new URL('./avatars/tour-manager-source.png', import.meta.url).href, image => {
+    const map = texture(800, 1285, (ctx, width, height) => {
+      ctx.drawImage(image, 104, 0, width, height, 0, 0, width, height);
+      const plate = ctx.getImageData(0, 0, width, height);
+      for (let i = 0; i < plate.data.length; i += 4) {
+        const white = Math.min(plate.data[i], plate.data[i + 1], plate.data[i + 2]);
+        if (white > 240) plate.data[i + 3] = Math.round(255 * (255 - white) / 15);
+      }
+      ctx.putImageData(plate, 0, 0);
+    });
+    map.repeat.x = -1;
+    map.offset.x = 1;
+    portrait.material.map = map;
+    portrait.material.needsUpdate = true;
+    portrait.scale.set(.92 * map.image.width / map.image.height, .92, 1);
+    fallback.visible = false;
+    portrait.visible = true;
+  });
   return function update(player, overview, reaction) {
     const visible = !overview && (inParking(player.x, player.z) || inCamping(player.x, player.z));
     const changed = yard.visible !== visible;
     yard.visible = visible;
     grove.visible = !visible;
     if (!visible) return changed;
-    if (!requested) {
-      requested = true;
-      new THREE.ImageLoader().load(new URL('./avatars/tour-manager-source.png', import.meta.url).href, image => {
-        const map = texture(800, 1285, (ctx, width, height) => {
-          // Keep the source pixels and omit the white surround and the caption.
-          ctx.drawImage(image, 104, 0, width, height, 0, 0, width, height);
-          const plate = ctx.getImageData(0, 0, width, height);
-          for (let i = 0; i < plate.data.length; i += 4) {
-            const white = Math.min(plate.data[i], plate.data[i + 1], plate.data[i + 2]);
-            if (white > 240) plate.data[i + 3] = Math.round(255 * (255 - white) / 15);
-          }
-          ctx.putImageData(plate, 0, 0);
-        });
-        portrait.material.map = map;
-        portrait.material.needsUpdate = true;
-        portrait.scale.set(.92 * map.image.width / map.image.height, .92, 1);
-        fallback.visible = false;
-        portrait.visible = true;
-      });
-    }
     const { pitch, roll, flail } = reaction.pose;
     manager.rotation.set(pitch, 0, roll);
     arms[0].rotation.set(flail, 0, -Math.abs(flail) * .8);

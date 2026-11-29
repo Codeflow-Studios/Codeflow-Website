@@ -3,7 +3,7 @@ import { createPerformerModels } from './performer-model.js';
 const contactAt = .19;
 const actionDuration = .51;
 
-export function createWheelCabin(THREE, reduceMotion) {
+export function createWheelCabin(THREE, reduceMotion, loading) {
   const scene = new THREE.Scene();
   scene.name = 'Cabin at the top of the wheel';
   scene.background = new THREE.Color('#080a16');
@@ -136,7 +136,7 @@ export function createWheelCabin(THREE, reduceMotion) {
     link(digital, slacks, [side * .16, .68, .54], [side * .17, .15, .58], .101);
     oval(digital, '#242737', side * .17, .13, .67, .107, .101, .195);
   }
-  new THREE.TextureLoader().load('/festival/avatars/head-of-digital.png', texture => {
+  new THREE.TextureLoader(loading).load('/festival/avatars/head-of-digital.png', texture => {
     texture.colorSpace = THREE.SRGBColorSpace;
     // The photo looks outward to the left. Turn its eyeline toward the laptop.
     texture.repeat.x = -1;

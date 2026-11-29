@@ -3,6 +3,7 @@ import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
 import { createPaintball, limitPaintElevation } from './paintball.js';
+import { createQuests } from './quests.js';
 
 const $ = id => document.getElementById(id);
 const worldElement = $('world');
@@ -12,6 +13,8 @@ const gameDialog = $('game-dialog');
 const wheelDialog = $('wheel-dialog');
 const wheelBack = $('wheel-back');
 const wheelSlap = $('wheel-slap');
+const questNotice = $('quest-notice');
+const quests = createQuests($('quest-list'), questNotice);
 const gameView = $('game-view');
 const openSeparately = $('open-separately');
 const joystick = $('joystick');
@@ -557,6 +560,7 @@ async function start() {
   let world;
   try {
     world = createWorld(worldElement, reduceMotion, paintball, barService);
+    await world.prepare(player);
   } catch (error) {
     console.warn('3D-weergave starten', error);
     worldElement.replaceChildren();
@@ -588,6 +592,7 @@ async function start() {
   wheelDialog.addEventListener('close', () => {
     Object.assign(player, wheelExit);
     clearInput();
+    document.body.append(questNotice);
     worldElement.focus({ preventScroll: true });
   });
 
@@ -598,6 +603,8 @@ async function start() {
     cabin = world.openWheelCabin(player.artist);
     positionCabinControls();
     wheelDialog.showModal();
+    wheelDialog.append(questNotice);
+    quests.discover('digital');
   }
 
   function animate(now) {
@@ -614,6 +621,7 @@ async function start() {
             stepIntoWheel();
             break;
           }
+          if (rig && !rig.overview) quests.update(player, paintball.tourManager.pose);
           adjustPaintElevation((Number(held.has('r')) - Number(held.has('v'))) * dt * 1.25);
           if (rig && !rig.overview) {
             player.heading = rig.paintHeading;

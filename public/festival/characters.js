@@ -298,7 +298,7 @@ export function createFlatWalkerSprites(walkers) {
   return { sprites, palettes, width: W, height: H };
 }
 
-export function addVipCharacters(THREE, group, actors, reduceMotion) {
+export function addAreaCharacters(THREE, group, actors, reduceMotion) {
   return createCrowd(THREE, group, actors, outfits, skinTones, reduceMotion);
 }
 

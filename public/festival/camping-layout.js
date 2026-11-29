@@ -19,7 +19,19 @@ const pitches = [
 ];
 const colors = ['#d08d52', '#658677', '#7472ab', '#b15a5d', '#7196ad', '#b79a5d', '#5d9184'];
 export const campingTents = [groupieTent, ...pitches.map(([x, z, kind, width, depth, height], i) =>
-  ({ x, z, kind, width, depth, height, color: colors[(i * 5 + Math.floor(i / 3)) % colors.length] }))];
+  ({ x, z, kind, width, depth, height, color: colors[(i * 5 + Math.floor(i / 3)) % colors.length] }))
+  .filter(tent => tent.x !== -57.2 || tent.z !== 82.4)];
+
+export const campingRoutes = [
+  [[-56.6, 78.8], [-53.05, 78.8], [-53.05, 85.4], [-56.6, 85.4]],
+  [[-45.15, 78.6], [-36.9, 78.6], [-36.9, 85.6], [-45.15, 85.6]],
+  [[-28.8, 78.6], [-22.9, 78.6], [-22.9, 85.4], [-28.8, 85.4]],
+  [[-60.0, 93.6], [-53.1, 93.6], [-53.1, 85.6], [-60.0, 85.6]],
+  [[-46.7, 92.8], [-45.45, 92.8], [-45.45, 86.1], [-46.7, 86.1]],
+  [[-36.65, 93.1], [-32, 93.1], [-27, 93.1], [-27, 86.6], [-36.65, 86.6]],
+  [[-25.5, 74.0], [-25.5, 79.4], [-24, 79.4], [-24, 74.0]],
+  [[-17.48, 78.6], [-12.25, 78.6], [-12.25, 85.8], [-17.48, 85.8]],
+];
 
 export const campingRails = [
   [campingLane.left, campingLane.north, campingLane.left, campingLane.south],

@@ -1,8 +1,9 @@
 import { barberChair, barberDeck, barberGate, barberPatient, barberStairs } from './barber-layout.js';
 import { makeDeckMaterial } from './terrain.js';
 import { managerReactionTime } from './paintball.js';
+import { foregroundPortrait } from './portrait.js';
 
-export function addBarberTent(THREE, scene, reduceMotion) {
+export function addBarberTent(THREE, scene, reduceMotion, loading) {
   const gate = new THREE.Group(), stairs = new THREE.Group(), room = new THREE.Group();
   gate.name = 'Barber entrance';
   stairs.name = 'Barber staircase';
@@ -193,7 +194,7 @@ export function addBarberTent(THREE, scene, reduceMotion) {
   modelFromCrossSections(cloth, [
     [-.713, 1.295, 0, .012, .015], [-.65, 1.24, 0, .11, .14], [-.51, 1.175, 0, .17, .293],
     [-.28, 1.06, 0, .165, .336], [-.035, .951, 0, .183, .33], [.25, .897, 0, .178, .34],
-    [.51, .877, 0, .145, .318], [.72, .848, 0, .10, .295], [.765, .827, 0, .034, .235], [.785, .811, 0, .003, .008],
+    [.43, .871, 0, .137, .303], [.475, .854, 0, .089, .278], [.50, .838, 0, .031, .223], [.514, .825, 0, .003, .008],
   ]);
   const collar = part(patient, tube, '#e0ceac', -.633, 1.277, 0, .260, .044, .309);
   collar.rotation.z = .92;
@@ -217,16 +218,17 @@ export function addBarberTent(THREE, scene, reduceMotion) {
     part(patient, round, skin, .310, 1.025, side * .372, .151, .093, .132).rotation.y = side * .14;
     part(patient, round, skin, .352, 1.011, side * .324, .088, .066, .066);
     rail(patient, '#819490', [-.47, 1.24,side * .227], [.04, 1.08,side * .262], .012);
-    rail(patient, '#819490', [.04, 1.08,side * .262], [.59, .971,side * .248], .010);
+    rail(patient, '#819490', [.04, 1.08,side * .262], [.448, .975,side * .233], .010);
   }
   const neck = part(patient, round, skin, -.65, 1.237, 0, .29, .208, .232);
   neck.rotation.z = -.47;
   const mannequin = part(patient, round, '#b88262', -.774, 1.344, 0, .34, .39, .32);
-  const portrait = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .08, toneMapped: false, rotation: .34 }));
+  const portrait = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .08, toneMapped: false }));
   portrait.name = 'PR-agent photo';
-  portrait.position.set(-.764, 1.369, .112);
+  portrait.position.set(-.708, 1.443, 0);
   portrait.visible = false;
   patient.add(portrait);
+  const positionPortrait = foregroundPortrait(THREE, portrait, .27);
 
   const barber = new THREE.Group();
   barber.name = 'Barber';
@@ -266,7 +268,7 @@ export function addBarberTent(THREE, scene, reduceMotion) {
 
   function loadCutout(model, file, crop, height, fallback, labelled = false) {
     const [x, y, w, h] = crop;
-    new THREE.ImageLoader().load(new URL(`./avatars/${file}`, import.meta.url).href, image => {
+    new THREE.ImageLoader(loading).load(new URL(`./avatars/${file}`, import.meta.url).href, image => {
       const map = texture(w, h, ctx => {
         ctx.drawImage(image, x, y, w, h, 0, 0, w, h);
         const imageData = ctx.getImageData(0, 0, w, h);
@@ -286,21 +288,16 @@ export function addBarberTent(THREE, scene, reduceMotion) {
     });
   }
 
-  let requested = false;
-  return function update(player, overview, time, reaction) {
+  loadCutout(portrait, 'pr-agent-source.png', [295, 10, 865, 1296], .49, mannequin);
+  loadCutout(razor, 'barber-razor-source.png', [186, 130, 1005, 2045], .33, razorFallback, true);
+
+  return function update(player, overview, time, reaction, camera) {
     const inside = player.barberElevation != null && !overview;
-    const near = !overview && player.z >= barberStairs.south && player.z <= barberStairs.south + 6 &&
-      player.x > barberStairs.left - 3 && player.x < barberStairs.right + 3;
     const changed = room.visible !== inside;
     gate.visible = !overview && (inside || Math.hypot(player.x - mid, player.z - barberGate.z) < 11);
-    stairs.visible = inside || near;
+    stairs.visible = inside;
     room.visible = inside;
     if (!inside) return changed;
-    if (!requested) {
-      requested = true;
-      loadCutout(portrait, 'pr-agent-source.png', [295, 10, 865, 1296], .49, mannequin);
-      loadCutout(razor, 'barber-razor-source.png', [186, 130, 1005, 2045], .33, razorFallback, true);
-    }
     const oscillation = reduceMotion ? 0 : Math.sin(time * 5.6);
     hand.position.set(.56 + oscillation * .105, 1.58 + oscillation * .027, .22 + oscillation * .076);
     elbow.y = 1.62 - oscillation * .054;
@@ -311,7 +308,8 @@ export function addBarberTent(THREE, scene, reduceMotion) {
     const shake = reduceMotion ? 0 : impact * Math.sin((managerReactionTime - reaction.react) * 74);
     patient.position.set(chair.position.x, chair.position.y + Math.abs(shake) * .034, chair.position.z + shake * .059);
     patient.rotation.set(shake * .054, shake * .087, shake * .049);
-    portrait.material.rotation = .34 + shake * .10;
+    portrait.material.rotation = shake * .10;
+    positionPortrait(camera);
     return changed;
   };
 }

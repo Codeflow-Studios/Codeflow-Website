@@ -22,7 +22,8 @@ export function createFlatWorld(container, paintball, service) {
   let ratio = 1;
   const covers = venues.map(venue => drawMarquee(venue.id));
   const artists = createFlatArtistSprites();
-  const walkers = createFlatWalkerSprites(paintball.walkers);
+  const festivalWalkers = paintball.walkers.filter(walker => walker.area === null);
+  const walkers = createFlatWalkerSprites(festivalWalkers);
   function surface(kind, metres, shade) {
     const tile = makeFestivalSurfaceCanvas(kind);
     const tileContext = tile.getContext('2d');
@@ -189,7 +190,7 @@ export function createFlatWorld(container, paintball, service) {
       drawMarkerSprite(1.13);
       ctx.restore();
     }
-    const actors = [...paintball.walkers, player].sort((a, b) => a.z - b.z);
+    const actors = [...festivalWalkers, player].sort((a, b) => a.z - b.z);
     for (const actor of actors) {
       if (actor === player) drawPlayer(player, time);
       else drawWalker(actor, time);

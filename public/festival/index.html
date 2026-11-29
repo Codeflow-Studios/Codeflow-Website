@@ -7,7 +7,7 @@
   <meta name="description" content="Verken als Gauthier of Matar een nachtelijk 3D-festival in 128-bit-consolestijl en wandel naar de vier Skumic-games.">
   <link rel="canonical" href="https://codeflowstudios.be/festival/">
   <link rel="icon" href="/skumic/assets/logo.webp" type="image/webp">
-  <link rel="stylesheet" href="/festival/style.css?v=wheel-cabin-sway-1">
+  <link rel="stylesheet" href="/festival/style.css?v=hidden-quests-1">
   <link rel="stylesheet" href="/skumic/scores/client.css?v=arcade1">
   <script defer src="/skumic/scores/client.js?v=arcade1"></script>
   <script type="importmap">
@@ -15,26 +15,28 @@
       "imports": {
         "/festival/artist-head.js": "/festival/artist-head.js?v=festival-artists-02",
         "/festival/backstage-layout.js": "/festival/backstage-layout.js?v=backstage-1",
-        "/festival/backstage.js": "/festival/backstage.js?v=paintball-feedback-1",
+        "/festival/backstage.js": "/festival/backstage.js?v=hidden-quests-1",
         "/festival/barber-layout.js": "/festival/barber-layout.js?v=barber-rooftop-1",
-        "/festival/barber.js": "/festival/barber.js?v=barber-pr-agent-1",
+        "/festival/barber.js": "/festival/barber.js?v=hidden-quests-1",
         "/festival/camera.js": "/festival/camera.js?v=camping-1",
-        "/festival/camping.js": "/festival/camping.js?v=camping-1",
-        "/festival/camping-layout.js": "/festival/camping-layout.js?v=camping-1",
-        "/festival/characters.js": "/festival/characters.js?v=barber-rooftop-1",
+        "/festival/camping.js": "/festival/camping.js?v=hidden-quests-1",
+        "/festival/camping-layout.js": "/festival/camping-layout.js?v=hidden-quests-1",
+        "/festival/characters.js": "/festival/characters.js?v=hidden-quests-1",
         "/festival/console-lighting.js": "/festival/console-lighting.js?v=dixie-dash-1",
         "/festival/crowd-models.js": "/festival/crowd-models.js?v=vip-area-1",
-        "/festival/flat-world.js": "/festival/flat-world.js?v=bar-and-paint-1",
+        "/festival/flat-world.js": "/festival/flat-world.js?v=hidden-quests-1",
         "/festival/forest.js": "/festival/forest.js?v=skumic-night-1",
         "/festival/ground-light.js": "/festival/ground-light.js?v=skumic-night-1",
         "/festival/layout.js": "/festival/layout.js?v=wheel-cabin-1",
         "/festival/map.js": "/festival/map.js?v=barber-rooftop-1",
         "/festival/paintball-visuals.js": "/festival/paintball-visuals.js?v=barber-rooftop-1",
-        "/festival/paintball.js": "/festival/paintball.js?v=camping-1",
+        "/festival/paintball.js": "/festival/paintball.js?v=hidden-quests-1",
         "/festival/parking-layout.js": "/festival/parking-layout.js?v=camping-1",
-        "/festival/parking.js": "/festival/parking.js?v=camping-1",
+        "/festival/parking.js": "/festival/parking.js?v=hidden-quests-1",
         "/festival/performer-model.js": "/festival/performer-model.js?v=wheel-cabin-1",
         "/festival/pixel-renderer.js": "/festival/pixel-renderer.js?v=marker-aim-1",
+        "/festival/portrait.js": "/festival/portrait.js?v=hidden-quests-1",
+        "/festival/quests.js": "/festival/quests.js?v=hidden-quests-1",
         "/festival/ragdoll.js": "/festival/ragdoll.js?v=paint-ragdoll-1",
         "/festival/scenery.js": "/festival/scenery.js?v=wheel-cabin-1",
         "/festival/stage-art.js": "/festival/stage-art.js?v=console-128",
@@ -42,9 +44,9 @@
         "/festival/terrain.js": "/festival/terrain.js?v=marker-aim-1",
         "/festival/tour-manager-motion.js": "/festival/tour-manager-motion.js?v=camping-1",
         "/festival/vip-layout.js": "/festival/vip-layout.js?v=barber-rooftop-1",
-        "/festival/vip.js": "/festival/vip.js?v=barber-rooftop-1",
-        "/festival/wheel-cabin.js": "/festival/wheel-cabin.js?v=wheel-cabin-sway-1",
-        "/festival/world.js": "/festival/world.js?v=wheel-cabin-1"
+        "/festival/vip.js": "/festival/vip.js?v=hidden-quests-1",
+        "/festival/wheel-cabin.js": "/festival/wheel-cabin.js?v=hidden-quests-1",
+        "/festival/world.js": "/festival/world.js?v=hidden-quests-1"
       }
     }
   </script>
@@ -67,11 +69,15 @@
       </div>
       <div id="paint-hud" class="paint-hud" hidden>
         <span id="paint-count" class="paint-count">0 verftreffers</span>
-        <button id="drop-paintball" type="button" aria-label="Paintballgun droppen"><kbd>G</kbd> Drop</button>
+        <button id="drop-paintball" type="button" aria-label="Paintballgun droppen" aria-keyshortcuts="G"><kbd>G</kbd> Drop</button>
       </div>
       <button id="change-artist" class="change-artist" type="button" aria-haspopup="dialog" hidden>
         <span id="artist-name"></span><span>Wisselen</span>
       </button>
+      <section class="quest-panel" aria-labelledby="quest-heading">
+        <h2 id="quest-heading">Quests</h2>
+        <ul id="quest-list"></ul>
+      </section>
     </header>
 
     <aside class="map-panel" aria-label="Plattegrond van het festival">
@@ -116,7 +122,7 @@
     <button id="jump" class="jump-button" type="button" aria-label="Springen">Spring</button>
     <button id="paint" class="jump-button paint-button" type="button" aria-label="Paintball schieten" hidden>Paint</button>
     <div id="notice" class="notice" aria-live="polite" hidden></div>
-    <div id="loading" class="loading" role="status">Festivalterrein laden…</div>
+    <div id="loading" class="loading" role="status">Festivalterrein en locaties laden…</div>
     <noscript><p class="loading">Zet JavaScript aan om het festivalterrein te spelen.</p></noscript>
   </main>
 
@@ -136,6 +142,7 @@
       </button>
     </div>
   </dialog>
+  <p id="quest-notice" class="quest-notice" role="status" aria-live="polite" hidden></p>
 
   <dialog id="game-dialog" aria-labelledby="game-title">
     <div class="game-bar">
@@ -159,6 +166,6 @@
       <strong>Codeflow Studios <span aria-hidden="true">↗</span></strong>
     </a>
   </dialog>
-  <script type="module" src="/festival/main.js?v=wheel-cabin-sway-1"></script>
+  <script type="module" src="/festival/main.js?v=hidden-quests-1"></script>
 </body>
 </html>
