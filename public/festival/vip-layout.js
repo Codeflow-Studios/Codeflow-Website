@@ -3,7 +3,8 @@ export const vipStairs = { left: -58.85, right: -55.05, north: 30.5, south: 39.3
 export const vipGate = { north: 37.85, south: 42.15 };
 export const vipLanding = { left: vipStairs.left, right: -49.55, north: vipGate.north, south: vipGate.south };
 export const vipBar = { x: -63.65, z: 21.4, width: 2.6, depth: 9.15 };
-export const bookingAgent = { x: -56.5, z: 9.59 };
+// The north-east corner faces Stage Fighters across the east rail.
+export const bookingAgent = { x: vipDeck.right - 1.10, z: vipDeck.north + 1.46, heading: Math.PI / 2 };
 const area = [vipDeck, vipStairs, vipLanding];
 const edge = .13;
 

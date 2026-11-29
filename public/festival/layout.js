@@ -1,6 +1,7 @@
 import { backstageSolids, inBackstage, onBackstageGround } from './backstage-layout.js';
 import { inParking, onParkingGround, parkingSolids } from './parking-layout.js';
-import { inVip, onVipGround, vipRailCollision } from './vip-layout.js';
+import { inVip, onVipGround, vipFloorHeight, vipRailCollision } from './vip-layout.js';
+import { barberFloorAt, barberGate, barberStairs, reachesBarberStairs } from './barber-layout.js';
 
 export const grounds = { minX: -51, maxX: 51, minZ: -43, maxZ: 43 };
 export const entrance = { x: -1.2, z: 26 };
@@ -96,6 +97,8 @@ export const solids = [
   ...venues.map(({ x, z, width, depth, signHeight }) => bounds(x, z, width, depth, signHeight)),
   ...sideStands.map(({ x, z, width, depth }) => bounds(x, z, width, depth, 4.4)),
   bounds(festivalBar.x, festivalBar.z, festivalBar.width, festivalBar.depth, 1.24),
+  bounds(barberGate.left, barberGate.z, .15, .15, 4.7),
+  bounds(barberGate.right, barberGate.z, .15, .15, 4.7),
   ...benches.map(([x, z]) => bounds(x, z, 3.4, 1.5, .95)),
   ...lanterns.map(([x, z]) => bounds(x, z, 0.65, 0.65, 5.74)),
   ...trees.map(([x, z, size]) => bounds(x, z, size * .21, size * .21, size)),
@@ -105,16 +108,40 @@ export const solids = [
   ...vipRailCollision,
 ];
 
-export function hiddenAreaAt(x, z) {
+export function playerFloorHeight(player) {
+  return player.barberElevation ?? vipFloorHeight(player.x, player.z);
+}
+
+export function hiddenAreaAt(x, z, barberElevation = null) {
+  if (barberElevation !== null) return 'barber';
   if (inBackstage(x, z)) return 'backstage';
   if (inParking(x, z)) return 'parking';
   if (inVip(x, z)) return 'vip';
   return null;
 }
 
-export function visibleInArea(x, z, area) {
-  const location = hiddenAreaAt(x, z);
+export function visibleInArea(x, z, area, source) {
+  const location = source === 'barber' ? source : hiddenAreaAt(x, z);
   return location === null || location === area;
+}
+
+export function movePlayer(player, x, z, allowHiddenAreas) {
+  if (player.barberElevation != null) {
+    const floor = barberFloorAt(x, z, true);
+    if (floor !== null) {
+      Object.assign(player, { x, z, barberElevation: floor });
+      return;
+    }
+    if (player.z < barberStairs.south && z >= barberStairs.south && canWalk(x, z, true)) {
+      Object.assign(player, { x, z, barberElevation: null });
+    }
+    return;
+  }
+  if (allowHiddenAreas && reachesBarberStairs(player.x, player.z, x, z)) {
+    Object.assign(player, { x, z, barberElevation: barberFloorAt(x, z, false) });
+    return;
+  }
+  if (canWalk(x, z, allowHiddenAreas)) Object.assign(player, { x, z });
 }
 
 export function canWalk(x, z, allowHiddenAreas = false) {

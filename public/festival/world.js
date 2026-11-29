@@ -19,7 +19,8 @@ import { addBackstage } from './backstage.js';
 import { onParkingGround, parkingGate } from './parking-layout.js';
 import { addParking } from './parking.js';
 import { addVip } from './vip.js';
-import { onVipGround, vipFloorHeight, vipGate } from './vip-layout.js';
+import { onVipGround, vipGate } from './vip-layout.js';
+import { addBarberTent } from './barber.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -481,7 +482,8 @@ export function createWorld(container, reduceMotion, paintball, service) {
     const lantern = new THREE.PointLight('#ffcf94', 67, 10, 2);
     lantern.position.set(x, 3.4, z);
     scene.add(lantern);
-    return { staff, update(time) {
+    return { staff, update(time, upstairs) {
+      lantern.intensity = upstairs ? 18 : 67;
       const elapsed = time - service.started;
       for (const [direction, drink] of drinks) {
         drink.visible = service.side === direction && elapsed >= barServingTime && elapsed < barServingTime + 2;
@@ -682,6 +684,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
   const updateBackstage = addBackstage(THREE, scene, evergreen);
   const updateParking = addParking(THREE, scene, evergreen);
   const updateVip = addVip(THREE, scene, evergreen, reduceMotion);
+  const updateBarber = addBarberTent(THREE, scene, reduceMotion);
   const pickup = new THREE.Group();
   pickup.scale.setScalar(1.24);
   scene.add(pickup);
@@ -709,18 +712,19 @@ export function createWorld(container, reduceMotion, paintball, service) {
     const backstageChanged = updateBackstage(player, rig.overview, paintball.manager, reduceMotion);
     const parkingChanged = updateParking(player, rig.overview, paintball.tourManager);
     const vipChanged = updateVip(player, rig.overview, time, elapsed, paintball.bookingAgent);
-    const privatePosition = hiddenAreaAt(player.x, player.z);
+    const barberChanged = updateBarber(player, rig.overview, time, paintball.prAgent);
+    const privatePosition = hiddenAreaAt(player.x, player.z, player.barberElevation);
     const visibleArea = rig.overview ? null : privatePosition;
     playerModels.visible = !rig.overview || !privatePosition;
     animateCharacters(player, elapsed, time, rig.overview);
-    bar.update(time);
+    bar.update(time, visibleArea === 'barber');
     animatePlayer(player, elapsed, time, rig.overview, reduceMotion);
     animatePaintball(visibleArea);
     const marker = paintball.pickup;
-    const canSeePickup = visibleInArea(marker.x, marker.z, visibleArea);
+    const canSeePickup = visibleInArea(marker.x, marker.z, visibleArea, marker.area);
     pickup.visible = pickupGlow.visible = Boolean(player.artist) && !player.hasPaintball && canSeePickup;
     if (pickup.visible) {
-      const floor = vipFloorHeight(marker.x, marker.z);
+      const floor = marker.floor;
       pickup.position.set(marker.x, floor + (marker.dropped ? .26 : paintballHover(time, reduceMotion)), marker.z);
       pickup.rotation.set(marker.dropped ? 0 : -.13, marker.dropped || reduceMotion ? marker.heading : time * .93,
         marker.dropped ? Math.PI / 2 : .06);
@@ -738,7 +742,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     }
     animateLights(reduceMotion ? 0 : time, player);
     animateGroundLight(reduceMotion ? 0 : time);
-    if (backstageChanged || parkingChanged || vipChanged || time - lastShadow >= 1 / 18) {
+    if (backstageChanged || parkingChanged || vipChanged || barberChanged || time - lastShadow >= 1 / 18) {
       renderer.shadowMap.needsUpdate = true;
       lastShadow = time;
     }

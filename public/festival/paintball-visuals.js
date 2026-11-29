@@ -35,7 +35,7 @@ export function addPaintballEffects(THREE, scene, paintball, reduceMotion) {
   }
 
   return function animate(area) {
-    const visible = item => visibleInArea(item.x, item.z, area);
+    const visible = item => visibleInArea(item.x, item.z, area, item.area);
     let i = 0;
     for (const ball of paintball.balls) {
       if (!visible(ball)) continue;

@@ -1,4 +1,4 @@
-import { barCounterAt, barServingTime, canWalk, entrance, hiddenAreaAt, venues, visibleInArea } from './layout.js';
+import { barCounterAt, barServingTime, entrance, hiddenAreaAt, movePlayer, playerFloorHeight, venues, visibleInArea } from './layout.js';
 import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
@@ -39,7 +39,7 @@ const artistNames = { gauthier: 'Gauthier', matar: 'Matar' };
 const artistKey = 'skumic.festival.artist';
 let preferredArtist = null;
 try { preferredArtist = localStorage.getItem(artistKey); } catch { /* Private storage can be unavailable. */ }
-const player = { ...entrance, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
+const player = { ...entrance, barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
   hasPaintball: false, markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0,
   artist: Object.hasOwn(artistNames, preferredArtist) ? preferredArtist : null };
 const visited = new Set();
@@ -259,7 +259,7 @@ barButton.addEventListener('click', orderDrink);
 
 function orderDrink() {
   if (barCard.hidden || barButton.disabled || enteringGame || gameDialog.open || artistDialog.open) return false;
-  const side = barCounterAt(player.x, player.z);
+  const side = player.barberElevation === null && barCounterAt(player.x, player.z);
   if (!side) return false;
   const now = performance.now() / 1000;
   if (now - barService.started < barServingTime) return false;
@@ -270,10 +270,10 @@ function orderDrink() {
 }
 
 function canPickUpPaintball() {
-  const { x, z, radius } = paintball.pickup;
-  const area = rig?.overview ? null : hiddenAreaAt(player.x, player.z);
+  const { x, z, radius, area: markerArea, floor } = paintball.pickup;
+  const area = rig?.overview ? null : hiddenAreaAt(player.x, player.z, player.barberElevation);
   return player.artist && !player.hasPaintball && !gameDialog.open && !artistDialog.open &&
-    visibleInArea(x, z, area) &&
+    visibleInArea(x, z, area, markerArea) && Math.abs(playerFloorHeight(player) - floor) <= 1.4 &&
     Math.hypot(player.x - x, player.z - z) <= radius;
 }
 
@@ -301,7 +301,8 @@ function pickUpPaintball() {
 
 function dropPaintball() {
   if (!player.hasPaintball || gameDialog.open || artistDialog.open) return;
-  Object.assign(paintball.pickup, { x: player.x, z: player.z, heading: player.heading, dropped: true });
+  Object.assign(paintball.pickup, { x: player.x, z: player.z, heading: player.heading, dropped: true,
+    area: hiddenAreaAt(player.x, player.z, player.barberElevation), floor: playerFloorHeight(player) });
   setPaintballEquipped(false);
 }
 
@@ -471,7 +472,7 @@ function walk(elapsed) {
   const side = pressed(eastKeys) - pressed(westKeys) + stick.x;
   const forward = pressed(southKeys) - pressed(northKeys) + stick.z;
   const length = Math.hypot(side, forward);
-  const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z);
+  const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation);
   const moving = !privateOverview && length >= .075;
   const yaw = rig?.movementYaw(moving) ?? 0;
   player.speed = 0;
@@ -486,8 +487,8 @@ function walk(elapsed) {
   const newX = player.x + x * speed * elapsed;
   const newZ = player.z + z * speed * elapsed;
   const allowHiddenAreas = Boolean(rig && !rig.overview);
-  if (canWalk(newX, player.z, allowHiddenAreas)) player.x = newX;
-  if (canWalk(player.x, newZ, allowHiddenAreas)) player.z = newZ;
+  movePlayer(player, newX, player.z, allowHiddenAreas);
+  movePlayer(player, player.x, newZ, allowHiddenAreas);
   const deltaX = player.x - previousX, deltaZ = player.z - previousZ;
   const travel = Math.hypot(deltaX, deltaZ);
   player.speed = travel / elapsed;
@@ -503,7 +504,7 @@ function updateNearby(now) {
   const pickup = Boolean(canPickUpPaintball());
   pickupCard.hidden = !pickup;
   nearbyCard.hidden = pickup || !next;
-  const barSide = !pickup && !next && player.artist && !rig?.overview ? barCounterAt(player.x, player.z) : null;
+  const barSide = !pickup && !next && player.artist && !rig?.overview && player.barberElevation === null ? barCounterAt(player.x, player.z) : null;
   barCard.hidden = !barSide;
   const sinceOrder = now - barService.started;
   barButton.disabled = sinceOrder < barServingTime;
@@ -580,7 +581,7 @@ async function start() {
             player.heading = rig.paintHeading;
             player.paintElevation = rig.paintElevation;
           }
-          const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z);
+          const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation);
           const firing = player.hasPaintball && !privateOverview && (paintQueued || held.has('f') || paintPointer !== null);
           paintball.update(player, dt, firing, player.heading, player.paintElevation);
           paintQueued = false;
@@ -589,7 +590,7 @@ async function start() {
       updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);
-      if (player.hasPaintball && !(rig?.overview && hiddenAreaAt(player.x, player.z))) {
+      if (player.hasPaintball && !(rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation))) {
         const point = paintball.preview(player, player.heading, player.paintElevation);
         const aim = (world.projectPaint || world.project)(point.x, point.y, point.z);
         paintAim.classList.toggle('on-target', Boolean(point.onTarget));
@@ -601,7 +602,7 @@ async function start() {
       }
       paintHit.hidden = true;
       if (lastHit && now < lastHit.until && visibleInArea(lastHit.x, lastHit.z,
-        rig?.overview ? null : hiddenAreaAt(player.x, player.z))) {
+        rig?.overview ? null : hiddenAreaAt(player.x, player.z, player.barberElevation), lastHit.area)) {
         const impact = (world.projectPaint || world.project)(lastHit.x, lastHit.y, lastHit.z);
         if (impact.inFront !== false) {
           paintHit.style.transform = `translate(${impact.x}px, ${impact.y}px)`;

@@ -116,7 +116,7 @@ export function createMap(canvas) {
   let way = [];
   return (player, marked, visited) => {
     ctx.drawImage(terrain, 0, 0);
-    const hiddenPlayer = hiddenAreaAt(player.x, player.z);
+    const hiddenPlayer = hiddenAreaAt(player.x, player.z, player.barberElevation);
     if (marked && !hiddenPlayer) {
       const start = closestCell(player.x, player.z);
       if (start !== from || marked !== to) {

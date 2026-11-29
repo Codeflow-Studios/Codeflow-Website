@@ -348,7 +348,7 @@ export function addCharacters(THREE, scene, reduceMotion, walkers, bartenders) {
 
   return function tick(player, dt, time, overview) {
     halo.position.set(player.x, .086, player.z);
-    halo.visible = overview && !hiddenAreaAt(player.x, player.z);
+    halo.visible = overview && !hiddenAreaAt(player.x, player.z, player.barberElevation);
     animateCrowd(time);
     for (let i = audience.length; i < actors.length; i++) placeShadow(i);
     shadows.instanceMatrix.needsUpdate = true;

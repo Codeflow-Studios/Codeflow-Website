@@ -1,8 +1,8 @@
-import { festivalBar, venues, sideStands } from './layout.js';
+import { festivalBar, playerFloorHeight, venues, sideStands } from './layout.js';
 import { limitPaintElevation } from './paintball.js';
 import { backstageSolids } from './backstage-layout.js';
 import { parkingSolids } from './parking-layout.js';
-import { vipFloorHeight, vipRailCollision } from './vip-layout.js';
+import { vipRailCollision } from './vip-layout.js';
 
 function cameraObstacles(THREE) {
   const obstacles = [];
@@ -126,7 +126,7 @@ export function createCameraRig(THREE, container, reduceMotion) {
     const distance = (camera.aspect < .9 ? 5.7 : 5.35) * viewZoom;
     const shoulder = Math.min(distance * .25, 1.30);
     const slope = Math.tan(viewElevation);
-    const floor = vipFloorHeight(player.x, player.z);
+    const floor = playerFloorHeight(player);
     const pivotHeight = floor + 1.74 + player.jumpHeight * .65;
     desiredPosition.set(focus.x + dx * distance + dz * shoulder,
       pivotHeight + .78 - Math.sin(viewElevation) * .53, focus.z + dz * distance - dx * shoulder);
