@@ -4,6 +4,7 @@ import { backstageSolids } from './backstage-layout.js';
 import { parkingSolids } from './parking-layout.js';
 import { campingSolids } from './camping-layout.js';
 import { vipRailCollision } from './vip-layout.js';
+import { merchCanopy, merchFixtures, merchStand } from './merch-layout.js';
 
 function cameraObstacles(THREE) {
   const obstacles = [];
@@ -17,12 +18,17 @@ function cameraObstacles(THREE) {
   }
   for (const stage of venues) add(stage.x, stage.z, stage.width, stage.depth, stage.signHeight);
   for (const { x, z, width, depth } of sideStands) {
+    if (x === merchStand.x && z === merchStand.z) continue;
     add(x, z, width + .5, depth + 1.25, 4.4, 2.78);
     add(x, z + depth / 2 - .44, width - .26, .92, 1.35);
     for (const side of [-1, 1]) for (const end of [-1, 1]) {
       add(x + side * (width / 2 - .18), z + end * (depth / 2 - .18), .19, .19, 3);
     }
   }
+  for (const { x, z, width, depth, height } of merchFixtures()) {
+    add(merchStand.x - x, merchStand.z - z, width, depth, height);
+  }
+  add(merchStand.x, merchStand.z, merchCanopy.width, merchCanopy.depth, merchCanopy.height, merchCanopy.bottom);
   add(festivalBar.x, festivalBar.z, festivalBar.width, festivalBar.depth, 1.24);
   add(-33, -17.8, 17.6, 6.4, 14);
   add(0, 41.42, 13, .74, 5.54, 4.30);

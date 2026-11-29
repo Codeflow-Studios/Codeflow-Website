@@ -3,6 +3,7 @@ import { inParking, onParkingGround, parkingSolids } from './parking-layout.js';
 import { inVip, onVipGround, vipFloorHeight, vipRailCollision } from './vip-layout.js';
 import { barberFloorAt, barberGate, barberStairs, reachesBarberStairs } from './barber-layout.js';
 import { campingSolids, inCamping, onCampingGround } from './camping-layout.js';
+import { merchCanopy, merchFixtures, merchStand } from './merch-layout.js';
 
 export const grounds = { minX: -51, maxX: 51, minZ: -43, maxZ: 43 };
 export const entrance = { x: -1.2, z: 26 };
@@ -56,7 +57,7 @@ export const paths = [
 
 export const sideStands = [
   { x: -27, z: 29, width: 9, depth: 4, color: '#e9ac6e', label: 'FOOD' },
-  { x: 24, z: 30, width: 9, depth: 4, color: '#8ed6cc', label: 'MERCH' },
+  merchStand,
 ];
 
 export const festivalBar = { x: 13.2, z: 18.05, width: 10.8, depth: 5.5 };
@@ -101,10 +102,14 @@ export const bounds = (x, z, width, depth, top) => ({
 });
 
 const wheelFootprint = bounds(wheel.x, wheel.z, wheel.width, wheel.depth, 14);
+const merchRoof = { ...bounds(merchStand.x, merchStand.z, merchCanopy.width, merchCanopy.depth, merchCanopy.height), bottom: merchCanopy.bottom };
 export const solids = [
   wheelFootprint,
   ...venues.map(({ x, z, width, depth, signHeight }) => bounds(x, z, width, depth, signHeight)),
-  ...sideStands.map(({ x, z, width, depth }) => bounds(x, z, width, depth, 4.4)),
+  ...sideStands.filter(stand => stand !== merchStand).map(({ x, z, width, depth }) => bounds(x, z, width, depth, 4.4)),
+  ...merchFixtures().map(({ x, z, width, depth, height }) =>
+    bounds(merchStand.x - x, merchStand.z - z, width, depth, height)),
+  merchRoof,
   bounds(festivalBar.x, festivalBar.z, festivalBar.width, festivalBar.depth, 1.24),
   bounds(barberGate.left, barberGate.z, .15, .15, 4.7),
   bounds(barberGate.right, barberGate.z, .15, .15, 4.7),
@@ -161,6 +166,7 @@ export function canWalk(x, z, allowHiddenAreas = false) {
     z > grounds.minZ + radius && z < grounds.maxZ - radius;
   if (!insideFestival && (!allowHiddenAreas || !(onBackstageGround(x, z) || onParkingGround(x, z) || onVipGround(x, z) || onCampingGround(x, z)))) return false;
   return !solids.some(solid => {
+    if (solid === merchRoof) return false;
     if (solid === wheelFootprint && allowHiddenAreas && Math.abs(x - wheel.x) < .85 && z >= wheelFront - .30) return false;
     const { left, right, back, front } = solid;
     return x + radius > left && x - radius < right && z + radius > back && z - radius < front;

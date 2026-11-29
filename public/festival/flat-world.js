@@ -1,4 +1,5 @@
 import { barServingTime, barSides, benches, festivalBar, grounds, lanterns, paths, sideStands, trees, venues } from './layout.js';
+import { merchCanopy, merchFoot, merchNeonPower, merchStand } from './merch-layout.js';
 import { drawMarquee } from './stage-murals.js';
 import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
 import { createFlatArtistSprites, createFlatWalkerSprites } from './characters.js';
@@ -133,12 +134,30 @@ export function createFlatWorld(container, paintball, service, security) {
       disc(x, z, .4, yellow);
     }
     for (const stand of sideStands) {
+      if (stand === merchStand) continue;
       rectangle(stand.x, stand.z, stand.width, stand.depth, '#3b3449');
       for (let i = 0; i < 7; i++) {
         rectangle(stand.x - stand.width / 2 + (i + .5) * stand.width / 7, stand.z - .45,
           stand.width / 7, stand.depth - .72, i % 2 ? '#efe1bd' : stand.color);
       }
     }
+    const merch = merchStand;
+    const neon = merchNeonPower(time, reduceMotion.matches);
+    lightPool(merch.x, merch.z - .86, 7.6, '#f964cb64', neon);
+    rectangle(merch.x, merch.z, merchCanopy.width, merchCanopy.depth, '#4f3b61');
+    rectangle(merch.x, merch.z - .10, merchCanopy.width - .32, merchCanopy.depth - .42, '#272034');
+    rectangle(merch.x, merch.z - merchCanopy.depth / 2 + .19, merchCanopy.width - .21, .13, '#fa8bd3');
+    for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      disc(merch.x + side * merchFoot.x, merch.z + end * merchFoot.z, .31, '#c7a18c');
+    }
+    ctx.save();
+    ctx.globalAlpha = neon;
+    ctx.fillStyle = '#ffb5e7';
+    ctx.font = '700 1.65px "Pixelify Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Skumic', merch.x, merch.z + .06);
+    ctx.restore();
 
     const bar = festivalBar;
     rectangle(bar.x, bar.z, bar.width + .7, bar.depth + .7, deck);

@@ -26,6 +26,8 @@ import { addBarberTent } from './barber.js';
 import { addCamping } from './camping.js';
 import { createWheelCabin } from './wheel-cabin.js';
 import { addSecurityModels } from './security-model.js';
+import { merchStand } from './merch-layout.js';
+import { addMerchStand } from './merch-stand.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -371,11 +373,13 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   pennant.computeVertexNormals();
   const flagColors = ['#ebb592', '#cdeda1', '#9cbada', '#c496cb'];
   const flagMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  const pennants = new THREE.InstancedMesh(pennant, flagMaterial, 36);
+  const pennants = new THREE.InstancedMesh(pennant, flagMaterial, 27);
   let flag = 0;
   for (const x of [-26, 26]) {
-    for (const z of [25, 34]) box('#6b6865', x - 9, 2.39, z, .14, 4.74, .14);
-    for (const z of [25, 34]) {
+    // Merch keeps its rear bunting so the front strand cannot cross the new wordmark.
+    const rows = x < 0 ? [25, 34] : [34];
+    for (const z of rows) {
+      box('#6b6865', x - 9, 2.39, z, .14, 4.74, .14);
       beam('#716d68', x - 9, 4.65, z, x, 4.23, z, .04);
       beam('#716d68', x, 4.23, z, x + 9, 4.65, z, .04);
       box('#6b6865', x + 9, 2.39, z, .14, 4.74, .14);
@@ -415,7 +419,8 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     }
     sign(label, x, 3.29, z + d / 2 + .26, w * .61, .82, color);
   }
-  sideStands.forEach(market);
+  sideStands.filter(stand => stand !== merchStand).forEach(market);
+  const animateMerchStand = addMerchStand(THREE, scene, floorSpot, reduceMotion);
 
   function addBar() {
     const { x, z, width, depth } = festivalBar;
@@ -800,6 +805,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     animateAtmosphere(time);
     animateScenery(time);
     animateStage(time);
+    animateMerchStand(time);
     const gate = nearby || marked;
     gateRing.visible = Boolean(gate);
     if (gate) {
