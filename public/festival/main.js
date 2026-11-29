@@ -577,7 +577,10 @@ async function start() {
   let cabin;
   function positionCabinControls() {
     const aspect = worldElement.clientWidth / Math.max(1, worldElement.clientHeight);
-    wheelDialog.style.setProperty('--wheel-action-y', `${cabin.resize(aspect)}%`);
+    const { actionY, labelX, labelY } = cabin.resize(aspect);
+    wheelDialog.style.setProperty('--wheel-action-y', `${actionY}%`);
+    wheelDialog.style.setProperty('--wheel-label-x', `${labelX}%`);
+    wheelDialog.style.setProperty('--wheel-label-y', `${labelY}%`);
   }
   new ResizeObserver(() => {
     world.resize();

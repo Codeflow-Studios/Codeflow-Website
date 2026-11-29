@@ -343,7 +343,13 @@ export function createWheelCabin(THREE, reduceMotion) {
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    return 50 * (1 - new THREE.Vector3(0, 2.66, .45).project(camera).y);
+    const action = new THREE.Vector3(0, 2.66, .45).project(camera);
+    const label = new THREE.Vector3(-.63, .60, .92).project(camera);
+    return {
+      actionY: 50 * (1 - action.y),
+      labelX: 50 * (1 + label.x),
+      labelY: 50 * (1 - label.y),
+    };
   }
 
   return { scene, camera, reset, slap, update, resize };
