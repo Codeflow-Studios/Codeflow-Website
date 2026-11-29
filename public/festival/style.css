@@ -193,6 +193,24 @@ kbd { min-width: 18px; padding: 2px 4px; border: 1px solid #9c9aa4; border-botto
 #game-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 #game-dialog::backdrop { background: var(--shadow); }
 
+#ejection-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  background: #000;
+  color: #fff;
+  text-align: center;
+}
+#ejection-dialog[open] { display: grid; place-items: center; }
+#ejection-dialog::backdrop { background: #000; }
+#ejection-text { margin: 0; font: 700 clamp(1.45rem, 6.3vw, 4.4rem)/1.1 var(--pixel), monospace; }
+
 body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
 #wheel-dialog {
   position: fixed;
@@ -470,7 +488,10 @@ body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
   text-align: center;
   pointer-events: none;
 }
-#wheel-dialog .quest-notice { top: 51%; }
+#wheel-dialog .quest-notice {
+  top: auto;
+  bottom: max(62px, calc(env(safe-area-inset-bottom) + 55px));
+}
 .quest-reveal { animation: quest-reveal 4.5s ease both; }
 @keyframes quest-reveal {
   0% { opacity: 0; transform: translate(-50%, -29%) scale(.82); }
@@ -494,6 +515,12 @@ body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
     touch-action: none;
   }
   .paint-button:active { background: #d6fff4; }
+  .sprint-button {
+    bottom: calc(var(--bottom) + 174px);
+    background: #efb28d;
+    border-color: #ba786d;
+  }
+  .sprint-button[aria-pressed="true"] { background: #ffdfb7; color: #34212c; }
 }
 
 .pickup-card { --accent: #dcf105; color: #fff3d9; font: 700 clamp(17px, 3.4vw, 24px)/1 var(--pixel); }
@@ -557,6 +584,7 @@ body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
   .joystick { left: var(--outside); bottom: var(--bottom); width: 70px; }
   .jump-button { right: var(--outside); bottom: var(--bottom); min-width: 64px; min-height: 44px; }
   .paint-button { right: calc(var(--outside) + 70px); }
+  .sprint-button { right: calc(var(--outside) + 140px); }
   .bottom-ui { right: calc(var(--outside) + 70px); bottom: calc(var(--bottom) + 49px); width: min(calc(100% - 130px), 380px); }
   .walk-hint { font-size: 12px; }
 }

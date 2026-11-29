@@ -8,7 +8,7 @@ import { dollLimbs } from './ragdoll.js';
 
 const { dark, purple, pink, yellow } = festivalLights;
 
-export function createFlatWorld(container, paintball, service) {
+export function createFlatWorld(container, paintball, service, security) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -190,9 +190,10 @@ export function createFlatWorld(container, paintball, service) {
       drawMarkerSprite(1.13);
       ctx.restore();
     }
-    const actors = [...festivalWalkers, player].sort((a, b) => a.z - b.z);
+    const actors = [...festivalWalkers, ...security.guards, player].sort((a, b) => a.z - b.z);
     for (const actor of actors) {
       if (actor === player) drawPlayer(player, time);
+      else if (actor.security) drawSecurity(actor);
       else drawWalker(actor, time);
     }
     const trail = {};
@@ -217,6 +218,32 @@ export function createFlatWorld(container, paintball, service) {
         disc(burst.x + x * spread, burst.z - burst.y * 1.3 + y * spread,
           size * (1 - progress * .85), burst.color);
       }
+    }
+  }
+
+  function drawSecurity(guard) {
+    const { x, z } = guard;
+    const moving = guard.speed > 0 && !reduceMotion.matches;
+    const step = moving ? Math.sin(guard.stride) * .27 : 0;
+    disc(x, z, .66, '#242339');
+    for (const side of [-1, 1]) {
+      rectangle(x + side * .21 - .14, z - 1.7 + step * side, .28, 1.36, '#465d7e');
+      rectangle(x + side * .21 - .18, z - .49 + step * side, .36, .26, '#161821');
+      const arm = moving ? -.25 + step * side : -.58;
+      rectangle(x + side * .45 - .14, z - 2.6 + arm, .28, .58, '#be8d73');
+    }
+    rectangle(x - .56, z - 3.03, 1.12, 1.53, '#161821');
+    disc(x, z - 3.36, .37, '#c99575');
+    rectangle(x - .29, z - 3.44, .58, .14, '#08090e');
+    if (!moving) {
+      ctx.strokeStyle = '#c99575';
+      ctx.lineWidth = .18;
+      ctx.beginPath();
+      ctx.moveTo(x - .42, z - 2.42);
+      ctx.lineTo(x + .36, z - 2.64);
+      ctx.moveTo(x + .42, z - 2.42);
+      ctx.lineTo(x - .36, z - 2.65);
+      ctx.stroke();
     }
   }
 

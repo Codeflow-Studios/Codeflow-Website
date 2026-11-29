@@ -187,6 +187,15 @@ export function createCameraRig(THREE, container, reduceMotion) {
       return steeringYaw;
     },
     releaseLook,
+    recenter() {
+      steering = false;
+      followYaw = null;
+      manualLookTime = 0;
+      yawVelocity = 0;
+      elevation = 0;
+      overview = false;
+      first = true;
+    },
     toggle() {
       releaseLook();
       steering = false;

@@ -1,4 +1,5 @@
 import { addArtistHead } from './artist-head.js';
+import { sculptGauthierOutfit } from './gauthier-outfit.js';
 import { markerGrip, markerTip } from './paintball.js';
 import { playerFloorHeight } from './layout.js';
 
@@ -6,7 +7,7 @@ const supportGrip = { x: .10, y: -.005, z: .22 };
 
 // The sculpt is assembled in joint-local space. Every rigid section shares
 // one vertex-coloured surface for its fabric, skin, seams and accessories.
-export function createPerformerModels(THREE, scene, withMarker, pickupGroup = null) {
+export function createPerformerModels(THREE, scene, withMarker, pickupGroup = null, loading) {
   const surface = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: .035 });
   // Keep dark fabric and facial features readable in the long shadows across the midway.
   surface.onBeforeCompile = shader => {
@@ -141,14 +142,39 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
     return { shell, slab, facet, seam, tailored, finish };
   }
 
-  function build(matar) {
+  function buildGauthier() {
+    const root = joint(scene, 0, 0, 0), pelvis = joint(root, 0, 1.20, 0), chest = joint(pelvis, 0, .04, 0);
+    const head = joint(chest, 0, .958, .01);
+    const arms = [-1, 1].map(side => {
+      const shoulder = joint(chest, side * .315, .68, 0);
+      const elbow = joint(shoulder, side * .045, -.34, 0);
+      elbow.name = side < 0 ? 'Marker grip wrist' : 'Marker support wrist';
+      return { side, shoulder, elbow };
+    });
+    const legs = [-1, 1].map(side => {
+      const hip = joint(pelvis, side * .146, -.10, 0);
+      const knee = joint(hip, 0, -.55, 0);
+      const foot = joint(knee, 0, -.43, 0);
+      return { side, hip, knee, foot };
+    });
+    const marker = withMarker ? buildMarker(root) : null;
+    if (marker) marker.name = 'Right-hand paintball marker';
+    root.name = 'Gauthier model';
+    const model = { root, pelvis, chest, head, arms, legs, marker };
+    sculptGauthierOutfit(model, sculpt);
+    head.scale.set(.86, .83, .86);
+    addArtistHead(THREE, head, false, sculpt, loading);
+    return model;
+  }
+
+  function buildMatar() {
     const root=joint(scene,0,0,0), pelvis=joint(root,0,1.20,0), chest=joint(pelvis,0,.04,0);
     const head=joint(chest,0,.91,.01);
-    const skin=matar?'#df986e':'#d58e68', skinLight=matar?'#efad81':'#e3a478';
-    const shirt=matar?'#34343d':'#343847';
-    const leather = matar ? ['#342b35','#594349','#79564e'] : ['#242d39','#35434e','#4c5d66'];
-    const steel = matar ? ['#534047','#886950','#c39a69'] : ['#374450','#687880','#9baba8'];
-    const lining = matar ? '#8a504a' : '#4f7780';
+    const skin='#df986e', skinLight='#efad81';
+    const shirt='#26242b';
+    const leather = ['#342a2c','#614638','#956844'];
+    const steel = ['#534047','#886950','#c39a69'];
+    const lining = '#66464b';
     let s=sculpt(pelvis);
     s.shell([[-.18,.265,.185],[.00,.29,.194],[.14,.255,.177]],'#373849');
     s.shell([[-.093,.281,.202],[-.074,.293,.211],[-.010,.302,.215],[.008,.291,.208]],leather[1],20);
@@ -162,101 +188,57 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
     }
     s.finish();
     s=sculpt(chest);
-    const hem=matar?.318:.285;
+    const hem=.318;
     s.shell([[-.046,hem,.202],[.01,hem+.011,.209],[.10,hem,.203],[.33,hem-.014,.189],[.56,.325,.207],[.69,.373,.202],[.747,.356,.180],[.79,.257,.146],[.816,.177,.127]],shirt,24,.039);
-    if (!matar) s.shell([[.77,.16,.130],[.85,.149,.119],[.96,.134,.116]],skin);
     s.shell([[-.046,hem+.004,.204],[-.024,hem+.01,.211]],'#292d38',24,.039);
-    if (!matar) {
-      s.shell([[.63,.263,.183,-.015],[.69,.261,.197,-.022],[.74,.232,.185,-.013],[.82,.183,.154],[.868,.148,.13]],'#2d303d',24,.054);
-      s.seam('#51525e',[[-.19,.79,-.089],[-.162,.733,-.154],[.035,.682,-.219],[.168,.696,-.172],[.222,.736,-.062]],.026);
-      s.seam('#414452',[[-.22,.726,.085],[-.128,.690,.156],[.049,.716,.172],[.174,.773,.075]],.023);
-      s.seam('#464957',[[-.225,.557,-.132],[-.186,.493,-.159],[-.122,.443,-.175]],.013);
-    } else {
-      s.shell([[.762,.173,.144],[.797,.156,.132]],'#242630');
-      for(let i=0;i<7;i++) {
-        const a=i*.81;
-        s.slab('#514953',Math.sin(a)*.13,.85+(i%3)*.024,Math.cos(a)*.11,.063,.022,.025,.54-i%2,a);
-      }
+    s.shell([[.762,.173,.144],[.797,.156,.132]],'#242630');
+    for(let i=0;i<7;i++) {
+      const a=i*.81;
+      s.slab('#514953',Math.sin(a)*.13,.85+(i%3)*.024,Math.cos(a)*.11,.063,.022,.025,.54-i%2,a);
     }
     s.seam('#424551',[[.236,.07,-.126],[.131,.093,-.183],[-.078,.14,-.197]],.017);
     s.seam('#272b35',[[-.249,.18,.103],[-.155,.142,.168],[-.043,.128,.191]],.014);
     for(const side of [-1,1]) {
       s.seam('#484a55',[[side*.134,.777,-.10],[side*.218,.764,-.105],[side*.318,.719,-.086]],.011);
     }
-    if (matar) {
-      // A broad crossed harness sits over the tour shirt and follows the spine.
-      for (const side of [-1,1]) {
-        s.tailored([
-          [side*.215,.757,-.134, side*.307,.712,-.125],
-          [side*.123,.597,-.205, side*.204,.574,-.178],
-          [side*.012,.427,-.216, side*.084,.410,-.209],
-          [-side*.096,.278,-.196, -side*.032,.245,-.203],
-          [-side*.201,.113,-.159, -side*.132,.086,-.190],
-        ],[0,0,-1],leather,.013);
-        s.tailored([
-          [side*.307,.712,-.125, side*.338,.679,-.073],
-          [side*.298,.768,-.047, side*.349,.727,-.014],
-          [side*.283,.763,.063, side*.332,.726,.094],
-          [side*.237,.688,.149, side*.303,.663,.123],
-          [side*.233,.61,.158, side*.285,.602,.137],
-        ],[side,.75,0],leather,.009);
-        s.slab(steel[1],side*.176,.59,-.198,.095,.029,.026,-side*.55,-side*.30);
-        s.slab(steel[2],side*.230,.685,.151,.053,.017,.013,-side*.24,side*.45);
-      }
-      s.facet(steel[2],0,.403,-.238,.070,.061,.021,.78);
-      s.facet(leather[0],0,.403,-.253,.038,.033,.010,.78);
-      s.tailored([[-.227,.141,-.140,.227,.141,-.140],
-        [-.235,.089,-.139,.235,.089,-.139],
-        [-.183,.014,-.174,.183,.014,-.174]], [0,0,-1],leather,.085);
-      s.tailored([[.177,.732,.173,.249,.701,.158],[.094,.632,.200,.175,.603,.185],
-        [-.026,.491,.219,.045,.461,.217],[-.140,.354,.178,-.069,.326,.204],
-        [-.225,.198,.144,-.168,.161,.175],[-.266,.079,.122,-.201,.048,.163]],
-        [0,0,1],leather,.016);
-      s.slab(steel[1],.079,.566,.220,.081,.055,.019,.76);
-      s.slab(leather[0],.079,.566,.230,.050,.030,.010,.76);
-      for (const side of [-1,1]) {
-        s.tailored([[side*.270,.640,.154,side*.320,.648,.105],
-          [side*.255,.452,.133,side*.310,.463,.082],
-          [side*.236,.267,.139,side*.295,.248,.073],
-          [side*.251,.075,.148,side*.302,.066,.095]], [side*.55,0,1],leather,.012);
-      }
-    } else {
-      // A short storm mantle parts around the hood and drapes over the shoulder blades.
-      for (const side of [-1,1]) {
-        s.tailored([
-          [side*.106,.791,-.131, side*.246,.773,-.115],
-          [side*.096,.735,-.222, side*.335,.704,-.108],
-          [side*.035,.645,-.223, side*.304,.642,-.139],
-          [side*.021,.578,-.215, side*.209,.604,-.177],
-          [side*.044,.527,-.209, side*.126,.543,-.200],
-        ],[side*.22,.2,-1],leather,.019);
-        s.seam(lining,[[side*.046,.529,-.218],[side*.125,.549,-.209],
-          [side*.206,.608,-.185],[side*.298,.641,-.145]],.014);
-        s.tailored([[side*.024,.511,-.210,side*.199,.541,-.181],
-          [side*.023,.311,-.193,side*.177,.344,-.161],
-          [side*.037,.047,-.208,side*.190,.073,-.168],
-          [side*.091,-.017,-.203,side*.174,.024,-.177]], [side*.22,0,-1],
-          ['#232933','#303d48','#404f5a'],.011);
-        s.facet(steel[1],side*.255,.655,-.179,.024,.018,.012);
-        s.tailored([[side*.153,.789,.122,side*.273,.753,.112],
-          [side*.177,.700,.189,side*.330,.671,.103],
-          [side*.220,.581,.162,side*.294,.577,.120],
-          [side*.193,.435,.158,side*.271,.441,.094],
-          [side*.194,.273,.152,side*.262,.282,.092],
-          [side*.128,.047,.193,side*.253,.069,.124],
-          [side*.145,-.029,.191,side*.233,.004,.142]],
-          [side*.32,0,1],leather,.019);
-        s.seam(lining,[[side*.185,.691,.196],[side*.221,.580,.172],
-          [side*.199,.449,.167]],.010);
-        for (const [y,z] of [[.386,.159],[.329,.158]]) {
-          s.slab(steel[1],side*.219,y,z,.044,.014,.014,side*.20,side*.58);
-        }
-      }
-      s.slab(steel[1],0,.619,-.237,.056,.060,.017,.78);
-      s.slab(lining,0,.619,-.248,.034,.038,.009,.78);
+    // A broad crossed harness sits over the tour shirt and follows the spine.
+    for (const side of [-1,1]) {
+      s.tailored([
+        [side*.215,.757,-.134, side*.307,.712,-.125],
+        [side*.123,.597,-.205, side*.204,.574,-.178],
+        [side*.012,.427,-.216, side*.084,.410,-.209],
+        [-side*.096,.278,-.196, -side*.032,.245,-.203],
+        [-side*.201,.113,-.159, -side*.132,.086,-.190],
+      ],[0,0,-1],leather,.013);
+      s.tailored([
+        [side*.307,.712,-.125, side*.338,.679,-.073],
+        [side*.298,.768,-.047, side*.349,.727,-.014],
+        [side*.283,.763,.063, side*.332,.726,.094],
+        [side*.237,.688,.149, side*.303,.663,.123],
+        [side*.233,.61,.158, side*.285,.602,.137],
+      ],[side,.75,0],leather,.009);
+      s.slab(steel[1],side*.176,.59,-.198,.095,.029,.026,-side*.55,-side*.30);
+      s.slab(steel[2],side*.230,.685,.151,.053,.017,.013,-side*.24,side*.45);
+    }
+    s.facet(steel[2],0,.403,-.238,.070,.061,.021,.78);
+    s.facet(leather[0],0,.403,-.253,.038,.033,.010,.78);
+    s.tailored([[-.227,.141,-.140,.227,.141,-.140],
+      [-.235,.089,-.139,.235,.089,-.139],
+      [-.183,.014,-.174,.183,.014,-.174]], [0,0,-1],leather,.085);
+    s.tailored([[.177,.732,.173,.249,.701,.158],[.094,.632,.200,.175,.603,.185],
+      [-.026,.491,.219,.045,.461,.217],[-.140,.354,.178,-.069,.326,.204],
+      [-.225,.198,.144,-.168,.161,.175],[-.266,.079,.122,-.201,.048,.163]],
+      [0,0,1],leather,.016);
+    s.slab(steel[1],.079,.566,.220,.081,.055,.019,.76);
+    s.slab(leather[0],.079,.566,.230,.050,.030,.010,.76);
+    for (const side of [-1,1]) {
+      s.tailored([[side*.270,.640,.154,side*.320,.648,.105],
+        [side*.255,.452,.133,side*.310,.463,.082],
+        [side*.236,.267,.139,side*.295,.248,.073],
+        [side*.251,.075,.148,side*.302,.066,.095]], [side*.55,0,1],leather,.012);
     }
     // Embossed cuff hems and a laminated festival pass add shape under side lighting.
-    const passColor = matar ? '#c580ad' : '#afb982';
+    const passColor = '#c580ad';
     s.seam(passColor,[[-.105,.76,.170],[-.062,.63,.215],[0,.515,.221],[.062,.63,.215],[.105,.76,.170]],.011);
     s.slab('#292732',0,.471,.229,.118,.142,.020);
     s.slab(passColor,0,.473,.244,.095,.116,.012);
@@ -264,69 +246,48 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
     s.slab('#ece0bc',0,.454,.253,.060,.030,.008);
     // Artist-specific embroidery stays readable from the follow camera.
     const patchZ = -.274;
-    const trim = matar ? '#f0a4d2' : '#d8ed96';
+    const trim = '#f0a4d2';
     s.slab('#262333',0,.52,patchZ,.282,.173,.013);
-    s.seam(matar ? '#92567d' : '#758552',[
+    s.seam('#92567d',[
       [-.145,.434,patchZ-.009],[-.145,.607,patchZ-.009],[.145,.607,patchZ-.009],
       [.145,.434,patchZ-.009],[-.145,.434,patchZ-.009],
     ],.012);
-    const insignia = matar
-      ? [[-.101,.519],[-.081,.519],[-.066,.539],[-.052,.496],[-.033,.551],[-.015,.481],
-         [.008,.566],[.028,.492],[.047,.543],[.064,.506],[.080,.528],[.101,.519]]
-      : [[-.004,.568],[-.070,.513],[-.012,.513],[-.044,.473],[.075,.532],[.019,.532],[.057,.568]];
+    const insignia = [[-.087,.519],[-.068,.519],[-.057,.539],[-.045,.497],[-.028,.552],
+      [-.012,.485],[.007,.564],[.023,.494],[.041,.542],[.060,.505],[.072,.526],[.087,.519]];
     s.seam(trim,insignia.map(([x,y])=>[x,y,patchZ-.016]),.015);
     for (const side of [-1,1]) {
-      s.seam(matar?'#8c6284':'#818c5b',[
+      s.seam('#8c6284',[
         [side*.275,.735,-.182],[side*.303,.690,-.161],[side*.284,.65,-.177],
       ],.013);
     }
     s.finish();
-    addArtistHead(THREE,head,matar,sculpt);
+    addArtistHead(THREE,head,true,sculpt,loading);
     const arms=[],legs=[];
     for (const side of [-1,1]) {
       const shoulder=joint(chest,side*.343,.68,.0), elbow=joint(shoulder,side*.045,-.34,0);
       s=sculpt(shoulder);
-      const cuff=matar?.122:.098;
+      const cuff=.114;
       s.shell([[-.362,cuff,cuff+.006,0,side*.046],[-.316,cuff+.006,cuff+.010,0,side*.043],[-.213,.122,.125,0,side*.03],[-.074,.139,.132,0,side*.012],[.026,.119,.111],[.072,.061,.064]],shirt,16,.04);
       s.shell([[-.363,cuff+.002,cuff+.008,0,side*.047],[-.342,cuff+.006,cuff+.011,0,side*.044]],'#42434f',16,.036);
-      if (side === (matar ? 1 : -1)) {
-        // Floating lames telescope down the sleeve when the arm swings.
-        for (let i=0; i<3; i++) {
-          const y=.037-i*.065, x=side*(.026+i*.007), r=.147+i*.007;
-          s.shell([[y-.044,r,.145,0,x],[y-.024,r+.012,.152,0,x],
-            [y+.028,r-.014,.134,0,x],[y+.056,r*.64,.091,0,x]],leather[i===0?2:1],12);
-          s.shell([[y-.043,r+.002,.147,0,x],[y-.031,r+.011,.153,0,x]],steel[0],12);
-        }
-        for (const z of [-.072,.072]) s.facet(steel[2],side*.183,-.059,z,.019,.019,.015);
-      } else {
-        s.shell([[-.279,.137,.132,0,side*.035],[-.262,.140,.138,0,side*.035],
-          [-.239,.134,.131,0,side*.034]],leather[1],16);
-        s.tailored([[side*.129,-.002,-.026,side*.123,-.002,.046],
-          [side*.159,-.117,-.055,side*.159,-.117,.061],
-          [side*.158,-.219,-.031,side*.163,-.206,.027]],
-          [side,0,0],leather);
-      }
+      s.shell([[-.311,.123,.125,0,side*.035],[-.292,.124,.127,0,side*.035],
+        [-.269,.124,.126,0,side*.034]],'#35303a',16);
+      s.seam('#493a45',[[side*.104,.036,-.055],[side*.119,-.097,-.079],
+        [side*.134,-.216,-.026]],.009);
       s.finish();
       s=sculpt(elbow);
-      const forearm=matar?skin:shirt;
-      s.shell([[-.325,.061,.068,.055],[-.24,.083,.086,.045],[-.11,.097,.102,.025],[.019,.092,.102]],forearm);
-      if(matar){
-        // Curved ink follows the taper of each forearm and shows from the rear.
-        for(let i=0;i<6;i++) {
-          const y=-.044-i*.042, r=.10-i*.005, z=.018+i*.006;
-          const twist=(i%2?-1:1)*(side<0?.14:.27);
-          const arc=[-.46,.02,.64,1.28,1.87,2.48].map((a,j)=>[
-            side*Math.cos(a+twist)*r,y+Math.sin(j*1.5+i)*.016,z+Math.sin(a+twist)*r
-          ]);
-          s.seam(i%2?'#635057':'#554951',arc,.012);
-          s.seam('#6c5556',[[side*r*.61,y+.015,z-r*.72],[side*r*.83,y+.006,z-r*.54],[side*r*.96,y-.012,z-r*.20]],.009);
-        }
-      } else {
-        s.shell([[-.316,.067,.077,.056],[-.276,.078,.086,.05]],'#292d38');
-        s.slab(side<0?'#834e54':'#48808a',side*.10,-.106,.012,.015,.092,.029);
+      s.shell([[-.325,.061,.068,.055],[-.24,.083,.086,.045],[-.11,.097,.102,.025],[.019,.092,.102]],skin);
+      // Curved ink follows the taper of each forearm and shows from the rear.
+      for(let i=0;i<6;i++) {
+        const y=-.044-i*.042, r=.10-i*.005, z=.018+i*.006;
+        const twist=(i%2?-1:1)*(side<0?.14:.27);
+        const arc=[-.46,.02,.64,1.28,1.87,2.48].map((a,j)=>[
+          side*Math.cos(a+twist)*r,y+Math.sin(j*1.5+i)*.016,z+Math.sin(a+twist)*r
+        ]);
+        s.seam(i%2?'#635057':'#554951',arc,.012);
+        s.seam('#6c5556',[[side*r*.61,y+.015,z-r*.72],[side*r*.83,y+.006,z-r*.54],[side*r*.96,y-.012,z-r*.20]],.009);
       }
       // The open inner edge leaves Matar's sleeve tattoos visible.
-      if (!matar || side>0) {
+      if (side>0) {
         s.tailored([[side*.050,-.052,-.063, side*.100,-.067,.062],
           [side*.047,-.119,-.066, side*.102,-.121,.065],
           [side*.041,-.235,-.035, side*.080,-.246,.087],
@@ -348,7 +309,7 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
         const z=.025+finger*.025;
         s.facet(finger%2?skinLight:skin,-side*.008,-.397+.006*Math.abs(finger-2),z,.042,.048-.006*Math.abs(finger-2),.017,side*-.20,1);
       }
-      const wrist = matar ? (side<0?'#b673b1':'#626d8d') : (side<0?'#97ad6b':'#646e89');
+      const wrist = side<0?'#b673b1':'#626d8d';
       s.shell([[-.317,.072,.080,.055],[-.304,.076,.084,.053],[-.287,.079,.087,.050]],wrist,18);
       s.slab('#dfd1b2',side*.078,-.301,.061,.018,.017,.035);
       s.finish();arms.push({side,shoulder,elbow});
@@ -356,22 +317,9 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
       const hip=joint(pelvis,side*.154,-.10,0), knee=joint(hip,0,-.55,0), foot=joint(knee,0,-.43,0);
       s=sculpt(hip);
       s.shell([[-.558,.119,.134,.010],[-.485,.122,.142,.012],[-.419,.135,.143,-.006],[-.252,.147,.163],[.02,.141,.153]],'#393b48',16,.049);
-      if (!matar) {
-        s.slab('#343642',side*.135,-.287,-.005,.057,.174,.168);
-        s.slab('#555461',side*.164,-.222,-.003,.016,.033,.166);
-      }
       s.seam('#51525d',[[side*.10,-.037,-.101],[side*.136,-.120,-.073],[side*.15,-.20,-.044]],.009);
       s.seam('#494b57',[[side*.107,-.451,-.069],[side*.076,-.423,-.121],[-side*.038,-.396,-.144]],.012);
-      if (!matar) {
-        // The split coat skirts ride with their respective hip, clear of the knee joint.
-        s.tailored([[-side*.140,.08,-.210,side*.115,.055,-.143],
-          [-side*.118,-.076,-.207,side*.148,-.069,-.122],
-          [-side*.094,-.214,-.195,side*.155,-.237,-.101],
-          [-side*.030,-.379,-.184,side*.103,-.315,-.144]],
-          [side*.24,0,-1],leather,.023);
-        s.seam(lining,[[-side*.030,-.376,-.189],[side*.031,-.349,-.177],
-          [side*.105,-.310,-.150]],.012);
-      } else if (side<0) {
+      if (side<0) {
         s.shell([[-.237,.151,.164],[-.215,.154,.168]],leather[1],16);
         s.tailored([[side*.074,-.065,-.150,side*.130,-.060,-.088],
           [side*.090,-.117,-.158,side*.154,-.102,-.081],
@@ -403,7 +351,7 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
       s.shell([[-.115,.119,.214,.055],[-.098,.124,.219,.055],[-.086,.125,.22,.055]],'#797982',18);
       s.seam('#5b5d66',[[side*.108,-.043,.159],[side*.122,-.036,.059],[side*.107,-.008,-.029],[side*.08,-.001,-.085]],.013);
       s.seam('#5c5c69',[[-.052,.019,-.108],[0,.012,-.126],[.052,.019,-.108]],.011);
-      s.seam(matar ? '#aa6b99' : '#8e9d6b', [
+      s.seam('#aa6b99', [
         [-.076,-.064,-.132],[0,-.064,-.142],[.076,-.064,-.132],
       ],.013);
       for (let tread=0;tread<4;tread++){
@@ -421,6 +369,7 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
     }
     const marker = withMarker ? buildMarker(root) : null;
     if (marker) marker.name = 'Right-hand paintball marker';
+    root.name = 'Matar model';
     return {root,pelvis,chest,head,arms,legs,marker};
   }
 
@@ -469,11 +418,11 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
   }
 
   if (pickupGroup) buildMarker(pickupGroup);
-  return { gauthier: build(false), matar: build(true) };
+  return { gauthier: buildGauthier(), matar: buildMatar() };
 }
 
-export function createPerformer(THREE, scene, pickupGroup) {
-  const models = createPerformerModels(THREE, scene, true, pickupGroup);
+export function createPerformer(THREE, scene, pickupGroup, loading) {
+  const models = createPerformerModels(THREE, scene, true, pickupGroup, loading);
   const target = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const bendDirection = new THREE.Vector3();

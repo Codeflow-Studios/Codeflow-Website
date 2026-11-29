@@ -4,6 +4,7 @@ import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
 import { createPaintball, limitPaintElevation } from './paintball.js';
 import { createQuests } from './quests.js';
+import { createSecurity, runningSpeed, walkingSpeed } from './security.js';
 
 const $ = id => document.getElementById(id);
 const worldElement = $('world');
@@ -13,6 +14,8 @@ const gameDialog = $('game-dialog');
 const wheelDialog = $('wheel-dialog');
 const wheelBack = $('wheel-back');
 const wheelSlap = $('wheel-slap');
+const ejection = $('ejection-dialog');
+const sprintButton = $('sprint');
 const questNotice = $('quest-notice');
 const quests = createQuests($('quest-list'), questNotice);
 const gameView = $('game-view');
@@ -31,10 +34,11 @@ const pickupMessage = $('paintball-acquired');
 const hitMarkerDuration = 220;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastHit = null;
+const security = createSecurity();
 const paintball = createPaintball((hits, impact) => {
   paintCount.textContent = `${hits} verftreffers`;
   lastHit = { ...impact, until: performance.now() + hitMarkerDuration };
-}, reduceMotion);
+}, reduceMotion, security);
 const nearbyCard = $('nearby');
 const barCard = $('bar-counter');
 const barButton = $('order-drink');
@@ -66,6 +70,8 @@ let pickupMessageUntil = 0;
 let rig;
 let paintPointer = null;
 let paintQueued = false;
+let sprinting = false;
+let ejectionUntil = 0;
 let worldTouch = null;
 const tapSlop = 10;
 const tapDuration = 320;
@@ -114,6 +120,34 @@ function clearInput() {
   paintQueued = false;
   clearWorldTouch();
   clearStick();
+}
+
+function toggleSprint(run) {
+  sprinting = run;
+  sprintButton.setAttribute('aria-pressed', String(run));
+}
+
+sprintButton.addEventListener('click', () => toggleSprint(!sprinting));
+ejection.addEventListener('cancel', event => event.preventDefault());
+
+function ejectPlayer(now) {
+  ejectionUntil = now + 3000;
+  clearInput();
+  toggleSprint(false);
+  sprintButton.hidden = true;
+  rig?.releaseLook();
+  ejection.showModal();
+}
+
+function returnToEntrance() {
+  Object.assign(player, entrance, { barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
+    markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0 });
+  clearInput();
+  rig?.recenter();
+  $('camera-toggle').textContent = 'Vogelperspectief';
+  updateLookHint();
+  ejection.close();
+  worldElement.focus({ preventScroll: true });
 }
 
 function showArtistPicker() {
@@ -411,7 +445,7 @@ function releasePaintPointer(event) {
 window.addEventListener('pointerup', releasePaintPointer);
 window.addEventListener('pointercancel', releasePaintPointer);
 window.addEventListener('keydown', event => {
-  if (enteringGame || gameDialog.open || artistDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (ejection.open || enteringGame || gameDialog.open || artistDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
   if (wheelDialog.open) {
     if (key === 'e' || key === 'b') {
@@ -494,7 +528,7 @@ function walk(elapsed) {
   if (!moving || !elapsed) return;
   const x = side * Math.cos(yaw) + forward * Math.sin(yaw);
   const z = forward * Math.cos(yaw) - side * Math.sin(yaw);
-  const speed = (held.has('shift') ? 13.1 : 7.9) / Math.max(length, 1);
+  const speed = (held.has('shift') || sprinting ? runningSpeed : walkingSpeed) / Math.max(length, 1);
   const previousX = player.x;
   const previousZ = player.z;
   const newX = player.x + x * speed * elapsed;
@@ -559,12 +593,12 @@ async function start() {
   ]);
   let world;
   try {
-    world = createWorld(worldElement, reduceMotion, paintball, barService);
+    world = createWorld(worldElement, reduceMotion, paintball, barService, security);
     await world.prepare(player);
   } catch (error) {
     console.warn('3D-weergave starten', error);
     worldElement.replaceChildren();
-    world = createFlatWorld(worldElement, paintball, barService);
+    world = createFlatWorld(worldElement, paintball, barService, security);
     $('notice').textContent = 'Bovenaanzicht actief';
     $('notice').hidden = false;
   }
@@ -610,6 +644,11 @@ async function start() {
   function animate(now) {
     const elapsed = lastFrame ? Math.min((now - lastFrame) / 1000, .25) : 0;
     lastFrame = now;
+    if (ejection.open && now >= ejectionUntil) returnToEntrance();
+    if (ejection.open) {
+      requestAnimationFrame(animate);
+      return;
+    }
     if (!gameDialog.open && !wheelDialog.open) {
       const steps = Math.max(1, Math.ceil(elapsed / .045));
       if (!artistDialog.open && !enteringGame) {
@@ -631,6 +670,11 @@ async function start() {
           const firing = player.hasPaintball && !privateOverview && (paintQueued || held.has('f') || paintPointer !== null);
           paintball.update(player, dt, firing, player.heading, player.paintElevation);
           paintQueued = false;
+          if (security.update(player, dt, Boolean(rig))) {
+            ejectPlayer(now);
+            requestAnimationFrame(animate);
+            return;
+          }
         }
       }
     }
@@ -641,6 +685,8 @@ async function start() {
       wheelDialog.style.setProperty('--wheel-label-y', `${label.y}%`);
       wheelDialog.style.setProperty('--wheel-label-roll', `${label.roll}rad`);
     } else if (!gameDialog.open) {
+      sprintButton.hidden = !security.chasing;
+      if (sprinting && sprintButton.hidden) toggleSprint(false);
       updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);

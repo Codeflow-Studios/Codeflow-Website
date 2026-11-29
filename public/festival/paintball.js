@@ -104,7 +104,7 @@ function hitPrAgent({ x, y, z, area }) {
   return head < 1 || chest < 1;
 }
 
-export function createPaintball(onHit, reduceMotion = false) {
+export function createPaintball(onHit, reduceMotion = false, security) {
   function walkerOnRoute(route, i, area, start = 0) {
     const [x, z] = route[start];
     const stop = (start + 1) % route.length;
@@ -140,7 +140,7 @@ export function createPaintball(onHit, reduceMotion = false) {
     if (hitBookingAgent(trace)) return bookingAgent;
     if (hitPrAgent(trace)) return prAgent;
     if (hitGroupie(trace)) return groupie;
-    return hitWalker(trace, walkers);
+    return security?.hitAt(trace) ?? hitWalker(trace, walkers);
   }
 
   function preview(player, heading, elevation) {
@@ -244,7 +244,9 @@ export function createPaintball(onHit, reduceMotion = false) {
           bursts.push({ x: ball.x, y: Math.max(.08, ball.y), z: ball.z,
             color: ball.color, age: 0, area: ball.area, surface: blocked ? .5 : 1 });
           if (target) {
-            if (target === tourManager) {
+            if (target.security) {
+              security.provoke(target, ball.color);
+            } else if (target === tourManager) {
               tourManager.hit(ball);
             } else {
               target.color = ball.color;

@@ -1,4 +1,5 @@
 import { createPerformerModels } from './performer-model.js';
+import { foregroundPortrait } from './portrait.js';
 
 const contactAt = .19;
 const actionDuration = .51;
@@ -136,6 +137,7 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
     link(digital, slacks, [side * .16, .68, .54], [side * .17, .15, .58], .101);
     oval(digital, '#242737', side * .17, .13, .67, .107, .101, .195);
   }
+  let positionDigitalPortrait;
   new THREE.TextureLoader(loading).load('/festival/avatars/head-of-digital.png', texture => {
     texture.colorSpace = THREE.SRGBColorSpace;
     // The photo looks outward to the left. Turn its eyeline toward the laptop.
@@ -146,10 +148,11 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
     const portrait = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
       new THREE.MeshBasicMaterial({ map: texture, alphaTest: .14, toneMapped: false }));
     portrait.name = 'Head of Digital photo';
-    portrait.position.set(-.117, .230, .016);
+    portrait.position.set(-.117, .247, .016);
     portrait.rotation.set(0, -Math.PI / 2 + .39, -.08);
     faceModel.visible = false;
     head.add(portrait);
+    positionDigitalPortrait = foregroundPortrait(THREE, portrait, .30);
   });
 
   const laptopStart = new THREE.Vector3(-.30, .87, 0);
@@ -192,7 +195,7 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
     return { side, wrist, fingers };
   });
 
-  const artists = createPerformerModels(THREE, cabin, false);
+  const artists = createPerformerModels(THREE, cabin, false, null, loading);
   for (const [name, model] of Object.entries(artists)) {
     model.root.name = `Seated ${name}`;
     model.root.position.set(.97, 0, .14);
@@ -317,6 +320,7 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
       .69 + winding * .65 + striking * (strikesLaptop ? .38 : .93),
       .97 + winding * .04 - striking * (strikesLaptop ? .78 : .86));
     head.rotation.set(.29 - .56 * reaction, -.033 + .32 * reaction, .16 * reaction);
+    positionDigitalPortrait?.(camera);
 
     const elapsed = time - looseAt;
     for (const { side, wrist, fingers } of hands) {

@@ -24,11 +24,11 @@ function features(x,y,matar) {
     + .023*bump(x,y,0,-.005,.072,.032);
 }
 
-export function addArtistHead(THREE, head, matar, sculpt) {
+export function addArtistHead(THREE, head, matar, sculpt, loading) {
   const position=[], uv=[], weight=[], colors=[], indices=[];
   const cols=72, segments=3;
   const skin=new THREE.Color(matar?'#bf8166':'#bc795b');
-  const scalp=new THREE.Color(matar?'#25222a':'#48352e');
+  const scalp=new THREE.Color(matar?'#25222a':'#8b4962');
   const beard=new THREE.Color('#5b4034'), tone=new THREE.Color();
   for (let row=0;row<=(skull.length-1)*segments;row++) {
     const lo=Math.min(skull.length-2,Math.floor(row/segments)), t=row/segments-lo;
@@ -40,13 +40,15 @@ export function addArtistHead(THREE, head, matar, sculpt) {
       const z=c>=0 ? front*Math.pow(c,.76)+relief : back*c;
       position.push(x,y,z);
       uv.push((matar?.498:.494)+span*sn,1-imageY-(matar?.009:0)*Math.exp(-(((y-.044)/.05)**2)));
-      weight.push(1-THREE.MathUtils.smoothstep(Math.abs(a),1.08,1.79));
+      const photoBlend = 1 - THREE.MathUtils.smoothstep(Math.abs(a), 1.08, 1.79);
+      weight.push(matar ? photoBlend : photoBlend * (1 - THREE.MathUtils.smoothstep(y, .326, .414)));
       const side=Math.min(1,Math.abs(a)/1.55);
-      const hairline=matar ? .312-.083*side : .335-.164*side-.054*Math.max(0,-c);
+      const hairline=matar ? .312-.083*side : .352-.090*side-.034*Math.max(0,-c);
       tone.copy(skin);
       if (!matar) {
         const beardline=.043+.096*Math.min(1,Math.abs(x)/.16);
-        tone.lerp(beard,.74*(1-THREE.MathUtils.smoothstep(y,beardline-.055,beardline)));
+        tone.lerp(beard,.74*THREE.MathUtils.smoothstep(c,-.05,.60)*
+          (1-THREE.MathUtils.smoothstep(y,beardline-.055,beardline)));
       }
       tone.lerp(scalp,THREE.MathUtils.smoothstep(y,hairline-.015,hairline+.014));
       colors.push(tone.r,tone.g,tone.b);
@@ -63,10 +65,11 @@ export function addArtistHead(THREE, head, matar, sculpt) {
   geo.setAttribute('paintCoverage',new THREE.Float32BufferAttribute(weight,1));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  const texture=new THREE.TextureLoader().load('/festival/avatars/'+(matar?'matar':'gauthier')+'-face.jpg');
+  const texture=new THREE.TextureLoader(loading).load('/festival/avatars/'+(matar?'matar':'gauthier')+'-face.jpg');
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=4;
   const material=new THREE.MeshStandardMaterial({map:texture,vertexColors:true,roughness:.89});
+  material.customProgramCacheKey = () => matar ? 'matar-portrait' : 'gauthier-portrait';
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nattribute float paintCoverage; varying float coverage;')
@@ -75,7 +78,13 @@ export function addArtistHead(THREE, head, matar, sculpt) {
       .replace('#include <common>','#include <common>\nvarying float coverage;')
       .replace('#include <map_fragment>','')
       .replace('#include <color_fragment>',`#include <color_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map,vMapUv).rgb,coverage);`)
+        vec3 complexion = texture2D(map,vMapUv).rgb;
+        ${matar ? '' : `
+          vec2 eyeUV = vec2(min(abs(vMapUv.x - .380), abs(vMapUv.x - .613)), vMapUv.y - .545);
+          float iris = 1.0 - smoothstep(.58, 1.08, length(eyeUV / vec2(.024, .016)));
+          complexion = mix(complexion, vec3(.89, .94, 1.0), iris * .95);
+        `}
+        diffuseColor.rgb = mix(diffuseColor.rgb, complexion, coverage);`)
       .replace('#include <opaque_fragment>','outgoingLight += diffuseColor.rgb * .16;\n#include <opaque_fragment>');
   };
   const face=new THREE.Mesh(geo,material);
@@ -94,15 +103,15 @@ export function addArtistHead(THREE, head, matar, sculpt) {
   if (matar) {
     addCap(THREE,head,sculpt);
     addNeckInk(THREE,head);
+    addGlasses(THREE,head,sculpt);
   } else {
     addHair(THREE,head);
   }
-  addGlasses(THREE,head,sculpt,matar);
 }
 
-function addGlasses(THREE,head,sculpt,matar) {
+function addGlasses(THREE,head,sculpt) {
   const glasses=new THREE.Group();
-  glasses.name=matar?'Matar sunglasses':'Gauthier sunglasses';
+  glasses.name='Matar sunglasses';
   head.add(glasses);
   const shape=new THREE.Shape();
   shape.moveTo(-.080,.028);
@@ -117,9 +126,9 @@ function addGlasses(THREE,head,sculpt,matar) {
   const frameGeometry=new THREE.ExtrudeGeometry(shape,{depth:.009,bevelEnabled:true,
     bevelSegments:2,bevelSize:.007,bevelThickness:.005,curveSegments:8});
   const lensGeometry=new THREE.ShapeGeometry(shape,14);
-  const frame=new THREE.MeshStandardMaterial({color:matar?'#1e1d23':'#222531',roughness:.39,metalness:.12});
-  const lens=new THREE.MeshStandardMaterial({color:matar?'#1d2636':'#202135',roughness:.28,metalness:.3});
-  const glint=new THREE.MeshBasicMaterial({color:matar?'#8997aa':'#8797bd',transparent:true,opacity:.22,depthWrite:false});
+  const frame=new THREE.MeshStandardMaterial({color:'#1e1d23',roughness:.39,metalness:.12});
+  const lens=new THREE.MeshStandardMaterial({color:'#141a25',roughness:.28,metalness:.3});
+  const glint=new THREE.MeshBasicMaterial({color:'#8997aa',transparent:true,opacity:.22,depthWrite:false});
   const reflection=new THREE.Shape();
   reflection.moveTo(-.029,.035);
   reflection.lineTo(.009,.035);
@@ -132,7 +141,6 @@ function addGlasses(THREE,head,sculpt,matar) {
     const temple=new THREE.Group();
     temple.position.set(side*.104,.213,.192);
     temple.rotation.y=side*.32;
-    if (!matar) temple.scale.set(1.035,.83,1);
     glasses.add(temple);
     const border=new THREE.Mesh(frameGeometry,frame);
     const pane=new THREE.Mesh(lensGeometry,lens);
@@ -215,8 +223,8 @@ function addCap(THREE,head,sculpt) {
 
 function addHair(THREE,head) {
   const xyz=[], pigment=[], faces=[];
-  const brown=new THREE.Color(), tau=Math.PI*2;
-  const hues=['#30231f','#423028','#50382a','#382922','#57402e','#493328'];
+  const strandColor=new THREE.Color(), tau=Math.PI*2;
+  const hues=['#ad4a71','#c3567c','#cb6085','#88435f','#d96d91','#a34a6a'];
   function surface(a,p,thickness) {
     return [
       (.209+thickness)*Math.sin(p)*Math.sin(a),
@@ -244,9 +252,9 @@ function addHair(THREE,head) {
           const p=start+(end-start)*t+.061*t*s*noise;
           const raised=.005+.0015*layer+.013*ridge*Math.sin(.32+2.54*t)+.009*point;
           xyz.push(...surface(angle+s*spread+swing,p,raised));
-          brown.set(hues[(i*5+layer)%hues.length]);
-          brown.multiplyScalar(.61+ridge*.50+.19*(1-t)+.17*Math.max(0,-s));
-          pigment.push(brown.r,brown.g,brown.b);
+          strandColor.set(hues[(i*5+layer)%hues.length]);
+          strandColor.multiplyScalar(.61+ridge*.50+.19*(1-t)+.17*Math.max(0,-s));
+          pigment.push(strandColor.r,strandColor.g,strandColor.b);
           if(down && cross) {
             const v=base+down*5+cross;
             faces.push(v-6,v,v-5, v-6,v-1,v);

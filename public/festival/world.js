@@ -25,6 +25,7 @@ import { groupieTent } from './camping-layout.js';
 import { addBarberTent } from './barber.js';
 import { addCamping } from './camping.js';
 import { createWheelCabin } from './wheel-cabin.js';
+import { addSecurityModels } from './security-model.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -49,7 +50,7 @@ function makeTexture(width, height, paint) {
   return texture;
 }
 
-export function createWorld(container, reduceMotion, paintball, service) {
+export function createWorld(container, reduceMotion, paintball, service, security) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(dark, 0);
@@ -697,13 +698,14 @@ export function createWorld(container, reduceMotion, paintball, service) {
   const updateVip = addVip(THREE, scene, evergreen, reduceMotion, loading);
   const updateBarber = addBarberTent(THREE, scene, reduceMotion, loading);
   const wheelCabin = createWheelCabin(THREE, reduceMotion, loading);
+  const animateSecurity = addSecurityModels(THREE, scene, security.guards, loading);
   const pickup = new THREE.Group();
   pickup.scale.setScalar(1.24);
   scene.add(pickup);
   const pickupGlow = floorSpot(pink, paintball.pickup.x, paintball.pickup.z, 3.9, 3.9, .49, true);
   const playerModels = new THREE.Group();
   scene.add(playerModels);
-  const animatePlayer = createPerformer(THREE, playerModels, pickup);
+  const animatePlayer = createPerformer(THREE, playerModels, pickup, loading);
   const animateAtmosphere = createFestivalAtmosphere(THREE, scene, venues, reduceMotion);
   const gateRing = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.68, 36),
     new THREE.MeshBasicMaterial({ color: yellow, transparent: true, depthWrite: false }));
@@ -781,6 +783,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     const visibleArea = rig.overview ? null : privatePosition;
     playerModels.visible = !rig.overview || !privatePosition;
     animateCharacters(player, elapsed, time, rig.overview);
+    animateSecurity(player, rig.overview, elapsed, reduceMotion);
     bar.update(time, visibleArea === 'barber');
     animatePlayer(player, elapsed, time, rig.overview, reduceMotion);
     animatePaintball(visibleArea);
