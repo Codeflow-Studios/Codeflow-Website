@@ -356,7 +356,7 @@ export function createWorld(container, reduceMotion, paintball, service) {
     floorSpot(yellow, x, z, 12, 12, .30, true);
   }
   for (const z of [-12, 3, 23, 39]) {
-    const sag = x => 4.50 + (x / 8) ** 2 * .92;
+    const sag = x => z === 39 ? 3.03 + (x / 8) ** 2 * 2.39 : 4.50 + (x / 8) ** 2 * .92;
     for (let x = -8; x < 8; x += 1) {
       beam('#645a57', x, sag(x), z, x + 1, sag(x + 1), z, .027);
       prop(round, yellow, x + .5, sag(x + .5) - .07, z, .102, .144, .102, 0, 0, true);

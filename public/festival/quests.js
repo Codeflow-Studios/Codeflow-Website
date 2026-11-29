@@ -52,21 +52,20 @@ export function createQuests(list, notification) {
   }
 
   let audio;
+  const activationEvents = ['pointerdown', 'pointerup', 'keydown'];
   function unlockAudio() {
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) return;
       audio ??= new Audio();
       if (audio.state === 'running') {
-        removeEventListener('pointerdown', unlockAudio, true);
-        removeEventListener('keydown', unlockAudio, true);
+        for (const event of activationEvents) removeEventListener(event, unlockAudio, true);
         return;
       }
       audio.resume().catch(() => {});
     } catch { /* The discovery is also announced on screen. */ }
   }
-  addEventListener('pointerdown', unlockAudio, true);
-  addEventListener('keydown', unlockAudio, true);
+  for (const event of activationEvents) addEventListener(event, unlockAudio, true);
 
   function partyHorn() {
     if (audio?.state !== 'running') return;
