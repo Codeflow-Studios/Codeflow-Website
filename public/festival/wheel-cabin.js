@@ -112,34 +112,45 @@ export function createWheelCabin(THREE, reduceMotion) {
   const digital = joint(cabin, -.90, .0, 0);
   digital.name = 'Head of Digital';
   digital.rotation.y = Math.PI / 2;
-  const jacket = '#46796f', cuff = '#2c4c49', skin = '#cc9377', hair = '#332733';
+  const jacket = '#3c4659', cuff = '#292e3c', skin = '#cc9377', hair = '#332733';
   const slacks = '#34384d';
   oval(digital, slacks, 0, .60, .07, .29, .15, .20);
   const torso = oval(digital, jacket, 0, 1.02, .16, .30, .405, .185);
   torso.rotation.x = .31;
   const collar = oval(digital, cuff, 0, 1.32, .265, .17, .091, .151);
   collar.rotation.x = .31;
-  link(digital, '#749c8e', [0, .79, .33], [0, 1.28, .414], .019);
+  link(digital, '#566377', [0, .79, .33], [0, 1.28, .414], .019);
   const head = joint(digital, 0, 1.39, .275);
   head.name = 'Head of Digital head';
   oval(head, skin, 0, .04, 0, .101, .136, .100);
-  oval(head, skin, 0, .23, .055, .183, .222, .167);
-  oval(head, '#bc816c', 0, .129, .105, .145, .123, .134);
-  oval(head, hair, 0, .355, .018, .192, .146, .172);
-  oval(head, '#5e4442', -.027, .414, .05, .152, .075, .136).rotation.z = -.19;
-  oval(head, skin, 0, .216, .220, .049, .054, .061);
-  oval(head, '#814b45', 0, .135, .219, .065, .012, .013);
+  const faceModel = joint(head, 0, 0, 0);
+  oval(faceModel, skin, 0, .23, .055, .183, .222, .167);
+  oval(faceModel, '#bc816c', 0, .129, .105, .145, .123, .134);
+  oval(faceModel, hair, 0, .355, .018, .192, .146, .172);
+  oval(faceModel, '#5e4442', -.027, .414, .05, .152, .075, .136).rotation.z = -.19;
+  oval(faceModel, skin, 0, .216, .220, .049, .054, .061);
+  oval(faceModel, '#814b45', 0, .135, .219, .065, .012, .013);
   for (const side of [-1, 1]) {
-    oval(head, skin, side * .173, .229, .037, .037, .058, .039);
-    oval(head, '#2f283b', side * .080, .263, .195, .076, .057, .025);
-    oval(head, '#a7c6d3', side * .080, .263, .213, .060, .042, .014);
-    oval(head, '#514156', side * .076, .255, .225, .023, .024, .007);
-    link(head, '#2f283b', [side * .145, .267, .19], [side * .18, .25, .04], .013);
+    oval(faceModel, skin, side * .173, .229, .037, .037, .058, .039);
     link(digital, slacks, [side * .15, .65, .07], [side * .16, .68, .55], .136);
     link(digital, slacks, [side * .16, .68, .54], [side * .17, .15, .58], .101);
     oval(digital, '#242737', side * .17, .13, .67, .107, .101, .195);
   }
-  link(head, '#2f283b', [-.026, .271, .213], [.026, .271, .213], .014);
+  new THREE.TextureLoader().load('/festival/avatars/head-of-digital.png', texture => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    // The photo looks outward to the left. Turn its eyeline toward the laptop.
+    texture.repeat.x = -1;
+    texture.offset.x = 1;
+    const height = .52;
+    const width = height * texture.image.width / texture.image.height;
+    const portrait = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
+      new THREE.MeshBasicMaterial({ map: texture, alphaTest: .14, toneMapped: false }));
+    portrait.name = 'Head of Digital photo';
+    portrait.position.set(-.108, .253, .018);
+    portrait.rotation.set(0, -Math.PI / 2 + .39, -.08);
+    faceModel.visible = false;
+    head.add(portrait);
+  });
 
   const laptopStart = new THREE.Vector3(-.30, .87, 0);
   const laptop = joint(cabin, ...laptopStart.toArray());
