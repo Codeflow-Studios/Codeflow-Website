@@ -20,7 +20,7 @@ import { onParkingGround, parkingGate, tourManagerAnchor } from './parking-layou
 import { addParking } from './parking.js';
 import { addVip } from './vip.js';
 import { bookingAgent, onVipGround, vipDeck, vipGate } from './vip-layout.js';
-import { barberChair, barberDeck } from './barber-layout.js';
+import { barberChair, barberDeck, barberGate } from './barber-layout.js';
 import { groupieTent } from './camping-layout.js';
 import { addBarberTent } from './barber.js';
 import { addCamping } from './camping.js';
@@ -374,6 +374,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   const flagColors = ['#ebb592', '#cdeda1', '#9cbada', '#c496cb'];
   const flagMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const pennants = new THREE.InstancedMesh(pennant, flagMaterial, 27);
+  box('#6b6865', barberGate.right, 2.39, barberGate.z, .14, 4.74, .14);
   let flag = 0;
   for (const x of [-26, 26]) {
     // Merch keeps its rear bunting so the front strand cannot cross the new wordmark.
