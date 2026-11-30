@@ -14,6 +14,7 @@ const gameDialog = $('game-dialog');
 const wheelDialog = $('wheel-dialog');
 const wheelBack = $('wheel-back');
 const wheelSlap = $('wheel-slap');
+const wheelAim = $('wheel-aim');
 const ejection = $('ejection-dialog');
 const sprintButton = $('sprint');
 const questNotice = $('quest-notice');
@@ -615,7 +616,7 @@ async function start() {
     cameraButton.addEventListener('click', toggleOverview);
     updateLookHint();
   }
-  let cabin;
+  let cabin, cabinAim;
   function positionCabinControls() {
     const aspect = worldElement.clientWidth / Math.max(1, worldElement.clientHeight);
     wheelDialog.style.setProperty('--wheel-action-y', `${cabin.resize(aspect)}%`);
@@ -626,7 +627,23 @@ async function start() {
   }).observe(worldElement);
   wheelSlap.addEventListener('click', () => cabin?.slap());
   wheelBack.addEventListener('click', () => wheelDialog.close());
+  function aimInCabin(event) {
+    if (event.target !== wheelDialog) {
+      cabinAim = null;
+      wheelAim.hidden = true;
+      return;
+    }
+    const bounds = wheelDialog.getBoundingClientRect();
+    const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+    cabinAim = { x: 2 * x / bounds.width - 1, y: 1 - 2 * y / bounds.height };
+    wheelAim.style.transform = `translate(${x}px, ${y}px)`;
+    wheelAim.hidden = false;
+  }
+  wheelDialog.addEventListener('pointermove', aimInCabin);
+  wheelDialog.addEventListener('pointerdown', aimInCabin);
   wheelDialog.addEventListener('close', () => {
+    cabinAim = null;
+    wheelAim.hidden = true;
     Object.assign(player, wheelExit);
     clearInput();
     document.body.append(questNotice);
@@ -641,7 +658,6 @@ async function start() {
     positionCabinControls();
     wheelDialog.showModal();
     wheelDialog.append(questNotice);
-    quests.discover('digital');
   }
 
   function animate(now) {
@@ -663,7 +679,6 @@ async function start() {
             stepIntoWheel();
             break;
           }
-          if (rig && !rig.overview) quests.update(player, paintball.tourManager.pose);
           adjustPaintElevation((Number(held.has('r')) - Number(held.has('v'))) * dt * 1.25);
           if (rig && !rig.overview) {
             player.heading = rig.paintHeading;
@@ -683,6 +698,10 @@ async function start() {
     }
     if (wheelDialog.open) {
       world.frameWheelCabin(elapsed);
+      if (cabinAim) {
+        const discovered = cabin.questSight(cabinAim.x, cabinAim.y, quests.isPending);
+        if (discovered) quests.discover(discovered);
+      }
       const label = cabin.projectLabel();
       wheelDialog.style.setProperty('--wheel-label-x', `${label.x}%`);
       wheelDialog.style.setProperty('--wheel-label-y', `${label.y}%`);
@@ -693,15 +712,27 @@ async function start() {
       updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);
-      if (player.hasPaintball && !(rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation))) {
+      const width = worldElement.clientWidth, height = worldElement.clientHeight;
+      const looking = rig && !rig.overview && !artistDialog.open && !enteringGame && player.artist;
+      const aimingMarker = player.hasPaintball && !(rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation));
+      let aim;
+      let onTarget = false;
+      if (aimingMarker) {
         const point = paintball.preview(player, player.heading, player.paintElevation);
-        const aim = (world.projectPaint || world.project)(point.x, point.y, point.z);
-        paintAim.classList.toggle('on-target', Boolean(point.onTarget));
-        paintAim.hidden = aim.inFront === false || aim.x < 10 || aim.y < 10 ||
-          aim.x > worldElement.clientWidth - 10 || aim.y > worldElement.clientHeight - 10;
-        if (!paintAim.hidden) paintAim.style.transform = `translate(${aim.x}px, ${aim.y}px)`;
-      } else {
-        paintAim.hidden = true;
+        aim = (world.projectPaint || world.project)(point.x, point.y, point.z);
+        onTarget = Boolean(point.onTarget);
+      } else if (looking) {
+        aim = { x: width / 2, y: height / 2 };
+      }
+      paintAim.hidden = !aim || aim.inFront === false || aim.x < 10 || aim.y < 10 ||
+        aim.x > width - 10 || aim.y > height - 10;
+      if (!paintAim.hidden) {
+        paintAim.classList.toggle('on-target', onTarget);
+        paintAim.style.transform = `translate(${aim.x}px, ${aim.y}px)`;
+        if (looking) {
+          const discovered = world.questSight(2 * aim.x / width - 1, 1 - 2 * aim.y / height, quests.isPending);
+          if (discovered) quests.discover(discovered);
+        }
       }
       paintHit.hidden = true;
       if (lastHit && now < lastHit.until && visibleInArea(lastHit.x, lastHit.z,
