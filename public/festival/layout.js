@@ -160,15 +160,54 @@ export function movePlayer(player, x, z, allowHiddenAreas) {
   if (canWalk(x, z, allowHiddenAreas)) Object.assign(player, { x, z });
 }
 
+const walkRadius = .62;
+const wheelOpening = { halfWidth: .85, back: wheelFront - .30 };
+const insideFestival = (x, z) => x > grounds.minX + walkRadius && x < grounds.maxX - walkRadius &&
+  z > grounds.minZ + walkRadius && z < grounds.maxZ - walkRadius;
+const onHiddenGround = (x, z) => onBackstageGround(x, z) || onParkingGround(x, z) ||
+  onVipGround(x, z) || onCampingGround(x, z);
+
 export function canWalk(x, z, allowHiddenAreas = false) {
-  const radius = 0.62;
-  const insideFestival = x > grounds.minX + radius && x < grounds.maxX - radius &&
-    z > grounds.minZ + radius && z < grounds.maxZ - radius;
-  if (!insideFestival && (!allowHiddenAreas || !(onBackstageGround(x, z) || onParkingGround(x, z) || onVipGround(x, z) || onCampingGround(x, z)))) return false;
+  if (!insideFestival(x, z) && (!allowHiddenAreas || !onHiddenGround(x, z))) return false;
   return !solids.some(solid => {
     if (solid === merchRoof) return false;
-    if (solid === wheelFootprint && allowHiddenAreas && Math.abs(x - wheel.x) < .85 && z >= wheelFront - .30) return false;
+    if (solid === wheelFootprint && allowHiddenAreas &&
+      Math.abs(x - wheel.x) < wheelOpening.halfWidth && z >= wheelOpening.back) return false;
     const { left, right, back, front } = solid;
-    return x + radius > left && x - radius < right && z + radius > back && z - radius < front;
+    return x + walkRadius > left && x - walkRadius < right && z + walkRadius > back && z - walkRadius < front;
   });
+}
+
+const expanded = ({ left, right, back, front }) => ({
+  left: left - walkRadius, right: right + walkRadius, back: back - walkRadius, front: front + walkRadius,
+});
+const walkObstacles = solids.filter(solid => solid !== merchRoof && solid !== wheelFootprint).map(expanded);
+const wheelObstacle = expanded(wheelFootprint);
+const wheelObstaclesWithOpening = [
+  { ...wheelObstacle, right: wheel.x - wheelOpening.halfWidth },
+  { ...wheelObstacle, left: wheel.x + wheelOpening.halfWidth },
+  { ...wheelObstacle, front: wheelOpening.back },
+];
+
+// Test the whole segment against each obstacle, including corners between sampled positions.
+export function canWalkBetween(from, to, allowHiddenAreas) {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const minX = Math.min(from.x, to.x), maxX = Math.max(from.x, to.x);
+  const minZ = Math.min(from.z, to.z), maxZ = Math.max(from.z, to.z);
+  function crosses({ left, right, back, front }) {
+    if (minX >= right || maxX <= left || minZ >= front || maxZ <= back) return false;
+    const tx1 = (left - from.x) / dx, tx2 = (right - from.x) / dx;
+    const tz1 = (back - from.z) / dz, tz2 = (front - from.z) / dz;
+    return Math.max(0, Math.min(tx1, tx2), Math.min(tz1, tz2)) <
+      Math.min(1, Math.max(tx1, tx2), Math.max(tz1, tz2));
+  }
+  if (walkObstacles.some(crosses) || (allowHiddenAreas ? wheelObstaclesWithOpening.some(crosses) : crosses(wheelObstacle))) return false;
+  if (insideFestival(from.x, from.z) && insideFestival(to.x, to.z)) return true;
+  if (!allowHiddenAreas) return false;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .30));
+  for (let i = 0; i <= steps; i++) {
+    const x = from.x + dx * i / steps, z = from.z + dz * i / steps;
+    if (!insideFestival(x, z) && !onHiddenGround(x, z)) return false;
+  }
+  return true;
 }

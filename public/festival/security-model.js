@@ -156,7 +156,7 @@ export function addSecurityModels(THREE, scene, guards, loading) {
       if (!root.visible) continue;
       root.position.set(guard.x, playerFloorHeight(guard) + .024, guard.z);
       root.rotation.y = guard.heading;
-      const desired = guard.remaining > 0 ? Math.min(1, guard.speed / 4.8) : 0;
+      const desired = Math.min(1, guard.speed / 4.8);
       model.gait += (desired - model.gait) * (1 - Math.exp(-18 * dt));
       const gait = model.gait;
       const step = reduceMotion ? 0 : Math.sin(guard.stride);
