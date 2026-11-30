@@ -1,29 +1,97 @@
-import { managerSeat } from './backstage-layout.js';
-import { barberPatient } from './barber-layout.js';
-import { groupieTent } from './camping-layout.js';
-import { hiddenAreaAt, playerFloorHeight } from './layout.js';
-import { tourManagerAnchor } from './parking-layout.js';
-import { bookingAgent, vipDeck } from './vip-layout.js';
+import * as THREE from './vendor/three.module.min.js';
 
-const distance = 4;
 const messageDuration = 4500;
 const storageKey = 'skumic.festival.quests';
 const quests = [
-  { id: 'manager', name: 'Manager', area: 'backstage', point: { ...managerSeat, y: 1.58 } },
-  { id: 'tour', name: 'Tourmanager', area: 'parking' },
-  { id: 'booking', name: 'Bookingsagent', area: 'vip', point: { ...bookingAgent, y: vipDeck.height + 1.25 } },
-  { id: 'pr', name: 'PR-agent', area: 'barber', point: barberPatient },
-  { id: 'digital', name: 'Head of Digital' },
-  { id: 'groupie', name: 'Groupie', area: 'camping', point: { ...groupieTent, y: .42 } },
+  { id: 'manager', name: 'Manager', model: 'Seated manager' },
+  { id: 'tour', name: 'Tourmanager', model: 'Tourmanager' },
+  { id: 'booking', name: 'Bookingsagent', model: 'VIP bookingsagent' },
+  { id: 'pr', name: 'PR-agent', model: 'PR-agent' },
+  { id: 'digital', name: 'Head of Digital', model: 'Head of Digital' },
+  { id: 'groupie', name: 'Groupie', model: 'GROUPIE' },
 ];
 
-function tourPosition({ pitch, roll }) {
-  // The lower body is the closest part of the hanging character to the player.
-  const y = -2.14, z = .18;
-  return {
-    x: tourManagerAnchor.x - y * Math.sin(roll),
-    y: tourManagerAnchor.y + y * Math.cos(roll) * Math.cos(pitch) - z * Math.sin(pitch),
-    z: tourManagerAnchor.z + y * Math.cos(roll) * Math.sin(pitch) + z * Math.cos(pitch),
+function writesDepth(material) {
+  return material?.visible && material.depthWrite && material.opacity > 0;
+}
+
+function isVisibleSurface(object) {
+  return (object.isMesh || object.isSprite) && (Array.isArray(object.material)
+    ? object.material.some(writesDepth) : writesDepth(object.material));
+}
+
+export function createQuestSight(scene, camera) {
+  const targets = new Map(quests.flatMap(({ id, model }) => {
+    const target = scene.getObjectByName(model);
+    return target ? [[target, id]] : [];
+  }));
+  const ray = new THREE.Raycaster();
+  const aim = new THREE.Vector2();
+  const meshes = [];
+  const hits = [];
+  const alphaMasks = new WeakMap();
+  const texturePoint = new THREE.Vector2();
+
+  function collect(object) {
+    if (isVisibleSurface(object)) meshes.push(object);
+  }
+
+  function visibleHit({ object, face, uv }) {
+    const material = Array.isArray(object.material) ? object.material[face?.materialIndex] : object.material;
+    if (!writesDepth(material)) return false;
+    const texture = material.map;
+    const image = texture?.image;
+    if (!material.alphaTest || !image?.width || !image.height || !uv) return true;
+
+    // Portrait billboards have transparent pixels around the person.
+    if (!alphaMasks.has(image)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      let pixels;
+      try {
+        ctx.drawImage(image, 0, 0);
+        pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+      } catch { /* Unreadable textures still have their geometric hit surface. */ }
+      alphaMasks.set(image, pixels);
+    }
+    const pixels = alphaMasks.get(image);
+    if (!pixels) return true;
+    texture.transformUv(texturePoint.copy(uv));
+    const x = Math.min(image.width - 1, Math.floor(texturePoint.x * image.width));
+    const y = Math.min(image.height - 1, Math.floor(texturePoint.y * image.height));
+    return material.opacity * pixels[(y * image.width + x) * 4 + 3] / 255 >= material.alphaTest;
+  }
+
+  return function sight(x, y, isPending) {
+    meshes.length = 0;
+    for (const [target, id] of targets) {
+      if (!isPending(id)) continue;
+      let ancestor = target.parent;
+      while (ancestor?.visible) ancestor = ancestor.parent;
+      if (!ancestor) target.traverseVisible(collect);
+    }
+    if (!meshes.length) return;
+
+    ray.setFromCamera(aim.set(x, y), camera);
+    ray.near = camera.near;
+    ray.far = camera.far;
+    hits.length = 0;
+    const targetHit = ray.intersectObjects(meshes, false, hits).find(visibleHit);
+    if (!targetHit) return;
+
+    // Look for depth-writing scenery and characters between the camera and the quest mesh.
+    meshes.length = 0;
+    scene.traverseVisible(collect);
+    hits.length = 0;
+    ray.far = targetHit.distance;
+    const first = ray.intersectObjects(meshes, false, hits).find(visibleHit);
+    if (first && first.distance < targetHit.distance) return;
+
+    for (let object = targetHit.object; object; object = object.parent) {
+      if (targets.has(object)) return targets.get(object);
+    }
   };
 }
 
@@ -118,16 +186,5 @@ export function createQuests(list, notification) {
     if (!announcing) announce();
   }
 
-  function update(player, tourPose) {
-    const area = hiddenAreaAt(player.x, player.z, player.barberElevation);
-    if (!area) return;
-    const y = playerFloorHeight(player) + player.jumpHeight + 1.15;
-    for (const quest of quests) {
-      if (quest.area !== area || found.has(quest.id)) continue;
-      const point = quest.point ?? tourPosition(tourPose);
-      if (Math.hypot(player.x - point.x, y - point.y, player.z - point.z) <= distance) discover(quest.id);
-    }
-  }
-
-  return { update, discover };
+  return { discover, isPending: id => !found.has(id) };
 }
