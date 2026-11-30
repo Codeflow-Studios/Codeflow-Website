@@ -131,8 +131,13 @@ export function createPaintball(onHit, reduceMotion = false, security) {
   const prAgent = { react: 0, paintTime: 0, color: paintColors[0] };
   const groupie = { react: 0, paintTime: 0, color: paintColors[0] };
   const stationary = [manager, bookingAgent, prAgent, groupie];
-  const pickup = { ...paintballPickup, dropped: false, heading: -.85, floor: 0, area: null };
+  const startingPickup = { ...paintballPickup, dropped: false, heading: -.85, floor: 0, area: null };
+  const pickup = { ...startingPickup };
   let cooldown = 0, fired = 0, hits = 0, timeSinceShot = Infinity;
+
+  function resetPickup() {
+    Object.assign(pickup, startingPickup);
+  }
 
   function targetAt(trace, travelTime = 0) {
     if (hitManager(trace)) return manager;
@@ -311,5 +316,5 @@ export function createPaintball(onHit, reduceMotion = false, security) {
     }
   }
 
-  return { walkers, balls, bursts, capsules, flashes, manager, tourManager, bookingAgent, prAgent, groupie, pickup, update, preview };
+  return { walkers, balls, bursts, capsules, flashes, manager, tourManager, bookingAgent, prAgent, groupie, pickup, resetPickup, update, preview };
 }

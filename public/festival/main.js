@@ -143,11 +143,11 @@ function returnToEntrance() {
   Object.assign(player, entrance, { barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
     markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0 });
   clearInput();
+  paintball.resetPickup();
   rig?.recenter();
   $('camera-toggle').textContent = 'Vogelperspectief';
-  updateLookHint();
   ejection.close();
-  worldElement.focus({ preventScroll: true });
+  setPaintballEquipped(false, { announce: false });
 }
 
 function showArtistPicker() {
@@ -317,17 +317,20 @@ function canPickUpPaintball() {
     Math.hypot(player.x - x, player.z - z) <= radius;
 }
 
-function setPaintballEquipped(equipped) {
+function setPaintballEquipped(equipped, { announce = true } = {}) {
   player.hasPaintball = equipped;
   paintQueued = false;
   paintPointer = null;
   held.delete('f');
   paintButton.hidden = paintHud.hidden = $('paint-shortcut').hidden = !equipped;
-  pickupMessageUntil = performance.now() + (paintball.pickup.dropped ? 1300 : 3600);
-  pickupMessage.textContent = equipped
-    ? (paintball.pickup.dropped ? 'Paintballgun opgepakt' : '+1 Paintballgun')
-    : 'Paintballgun gedropt';
-  pickupMessage.hidden = false;
+  pickupMessageUntil = 0;
+  if (announce) {
+    pickupMessageUntil = performance.now() + (paintball.pickup.dropped ? 1300 : 3600);
+    pickupMessage.textContent = equipped
+      ? (paintball.pickup.dropped ? 'Paintballgun opgepakt' : '+1 Paintballgun')
+      : 'Paintballgun gedropt';
+  }
+  pickupMessage.hidden = !announce;
   pickupCard.hidden = equipped;
   updateLookHint();
   worldElement.focus({ preventScroll: true });
