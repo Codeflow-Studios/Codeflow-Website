@@ -182,6 +182,7 @@ kbd { min-width: 18px; padding: 2px 4px; border: 1px solid #9c9aa4; border-botto
 #nearby-title { font: 700 24px/1 var(--pixel); }
 .play-button { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 12px; border: 2px solid var(--ink); border-bottom-width: 4px; background: var(--accent); color: var(--ink); font: 700 18px/1 var(--pixel); }
 .play-button:hover { filter: brightness(1.12); }
+#shop-link { text-decoration: none; }
 .play-button kbd { color: inherit; border-color: var(--ink); background: transparent; }
 .joystick { display: none; position: absolute; left: max(17px, env(safe-area-inset-left)); bottom: calc(var(--bottom) + 14px); width: 92px; aspect-ratio: 1; background: #a7a4bcd9; clip-path: var(--step); touch-action: none; user-select: none; }
 .joystick::before { content: ''; position: absolute; inset: 3px; background: #2a263cdb; clip-path: var(--step); }

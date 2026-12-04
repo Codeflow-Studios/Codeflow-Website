@@ -183,7 +183,7 @@ function addNeckInk(THREE,head) {
       float y = vUv.y;
       float branch = sin(12.0*a + 9.0*y + 2.5*sin(a*4.0-y*8.0));
       float petals = cos(7.0*a - 13.0*y + 2.5*sin(3.0*a)) + .44*branch;
-      float gap = smoothstep(.4, 1.35, abs(a) + (1.0-y)*.43);
+      float gap = smoothstep(.06, .37, abs(a) + (1.0-y)*.31);
       float edge = 1.0-smoothstep(.82, .99, y);
       float ink = smoothstep(.10, .24, petals) * gap * edge;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.033,.024,.030), ink*.92);`);
@@ -195,8 +195,38 @@ function addNeckInk(THREE,head) {
 }
 
 function addCap(THREE,head,sculpt) {
-  // The front panel and its strap are painted into the face. Give the reversed visor a real profile.
+  const positions = [], indices = [];
+  const bands = [[.301,.214,.203], [.344,.217,.217], [.392,.213,.222],
+    [.438,.199,.208], [.483,.156,.174], [.525,.102,.127], [.547,.010,.018]];
+  const segments = 36;
+  for (const [row, [y, width, depth]] of bands.entries()) {
+    for (let col = 0; col <= segments; col++) {
+      const angle = col * TAU / segments;
+      const opening = Math.max(0, Math.cos(angle));
+      positions.push(Math.sin(angle) * width, y + (row === 0 ? .065 * opening ** 16 : 0),
+        Math.cos(angle) * depth - .025);
+      if (row && col) {
+        const i = row * (segments + 1) + col;
+        indices.push(i - segments - 2, i - segments - 1, i, i - segments - 2, i, i - 1);
+      }
+    }
+  }
+  const crown = new THREE.BufferGeometry();
+  crown.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  crown.setIndex(indices);
+  crown.computeVertexNormals();
+  const fabric = new THREE.MeshStandardMaterial({ color: '#18181c', roughness: .88 });
+  const crownMesh = new THREE.Mesh(crown, fabric);
+  crownMesh.name = 'Matar reversed cap';
+  crownMesh.castShadow = true;
+  head.add(crownMesh);
+
   const cap=sculpt(head);
+  cap.seam('#27262b', [[-.125,.313,.144],[-.080,.305,.173],[0,.305,.187],
+    [.080,.305,.173],[.125,.313,.144]], .011);
+  for (const x of [-.051, -.024, .003, .030, .057]) {
+    cap.facet('#17171c', x, .307, .190 - 1.35 * x * x, .004, .003, .003);
+  }
   const brim=new THREE.Shape();
   brim.moveTo(-.17,-.035);
   brim.bezierCurveTo(-.227,-.072,-.212,-.161,-.136,-.205);
@@ -210,14 +240,16 @@ function addCap(THREE,head,sculpt) {
     p.setXYZ(i,x,.319+thickness-.042*(x/.21)**2+z*.04,z-.10);
   }
   visor.computeVertexNormals();
-  const mesh=new THREE.Mesh(visor,new THREE.MeshStandardMaterial({color:'#282936',roughness:.86,side:THREE.DoubleSide}));
+  const mesh=new THREE.Mesh(visor,new THREE.MeshStandardMaterial({color:'#19191d',roughness:.86,side:THREE.DoubleSide}));
   mesh.castShadow=true;
   head.add(mesh);
-  cap.seam('#514c54',[[-.177,.272,-.173],[-.186,.288,-.234],[-.111,.297,-.304],[0,.306,-.326],[.111,.297,-.304],[.186,.288,-.234],[.177,.272,-.173]],.006);
+  cap.seam('#363439',[[-.177,.272,-.173],[-.186,.288,-.234],[-.111,.297,-.304],[0,.306,-.326],[.111,.297,-.304],[.186,.288,-.234],[.177,.272,-.173]],.006);
   for(const side of [-1,1]) {
-    cap.seam('#49464d',[[side*.13,.266,-.149],[side*.135,.35,-.152],[side*.112,.445,-.123],[side*.055,.495,-.085],[0,.519,-.039]],.006);
+    cap.seam('#3b383d',[[side*.155,.303,-.167],[side*.152,.390,-.195],[side*.126,.451,-.177],
+      [side*.075,.503,-.133],[0,.543,-.071]],.006);
+    cap.seam('#b5b3b0',[[side*.185,.377,-.137],[side*.183,.389,-.144],[side*.177,.398,-.150]],.006);
   }
-  cap.facet('#36353b',0,.526,-.016,.022,.011,.025,0,1);
+  cap.facet('#36353b',0,.551,-.028,.022,.011,.025,0,1);
   cap.finish();
 }
 

@@ -5,6 +5,8 @@ import { createMap } from './map.js';
 import { createPaintball, limitPaintElevation } from './paintball.js';
 import { createQuests } from './quests.js';
 import { createSecurity, runningSpeed, walkingSpeed } from './security.js';
+import { campingDealer, inCamping } from './camping-layout.js';
+import { merchStand } from './merch-layout.js';
 
 const $ = id => document.getElementById(id);
 const worldElement = $('world');
@@ -43,6 +45,10 @@ const nearbyCard = $('nearby');
 const barCard = $('bar-counter');
 const barButton = $('order-drink');
 const barStatus = $('bar-status');
+const shopCard = $('shop-card');
+const shopLink = $('shop-link');
+const shopName = $('shop-name');
+const shopAction = $('shop-action');
 const barService = { side: null, started: -Infinity };
 const artistDialog = $('artist-dialog');
 const artistNames = { gauthier: 'Gauthier', matar: 'Matar' };
@@ -71,6 +77,7 @@ let rig;
 let paintPointer = null;
 let paintQueued = false;
 let sprinting = false;
+let starting = true;
 let ejectionUntil = 0;
 let worldTouch = null;
 const tapSlop = 10;
@@ -181,8 +188,6 @@ $('change-artist').addEventListener('click', showArtistPicker);
 $('cancel-artist').addEventListener('click', () => artistDialog.close());
 artistDialog.addEventListener('cancel', event => { if (!player.artist) event.preventDefault(); });
 artistDialog.addEventListener('close', () => worldElement.focus({ preventScroll: true }));
-if (player.artist) showArtistName();
-else showArtistPicker();
 
 function updateStick(event) {
   if (event.pointerId !== stick.pointer) return;
@@ -448,7 +453,8 @@ function releasePaintPointer(event) {
 window.addEventListener('pointerup', releasePaintPointer);
 window.addEventListener('pointercancel', releasePaintPointer);
 window.addEventListener('keydown', event => {
-  if (ejection.open || enteringGame || gameDialog.open || artistDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (starting || ejection.open || enteringGame || gameDialog.open || artistDialog.open ||
+      event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
   if (wheelDialog.open) {
     if (key === 'e' || key === 'b') {
@@ -496,6 +502,9 @@ window.addEventListener('keydown', event => {
     } else if (nearby) {
       event.preventDefault();
       enterGame();
+    } else if (!shopCard.hidden) {
+      event.preventDefault();
+      shopLink.click();
     } else if (!event.repeat && orderDrink()) {
       event.preventDefault();
     }
@@ -556,6 +565,19 @@ function updateNearby(now) {
   nearbyCard.hidden = pickup || !next;
   const barSide = !pickup && !next && player.artist && !rig?.overview && player.barberElevation === null ? barCounterAt(player.x, player.z) : null;
   barCard.hidden = !barSide;
+  const { x, z, barberElevation } = player;
+  let shop = null;
+  if (!pickup && !next && !barSide && player.artist && !rig?.overview && barberElevation === null) {
+    if (inCamping(x, z) && Math.hypot(x - campingDealer.x, z - campingDealer.z) <= 3.65) shop = 'camping';
+    else if (Math.abs(x - merchStand.x) <= merchStand.width / 2 + 1.65 &&
+      Math.abs(z - merchStand.z) <= merchStand.depth / 2 + 2.4) shop = 'merch';
+  }
+  shopCard.hidden = !shop;
+  if (shop && shopCard.dataset.shop !== shop) {
+    shopCard.dataset.shop = shop;
+    shopName.textContent = shop === 'camping' ? 'Dealer camping' : 'Merchstand';
+    shopAction.textContent = shop === 'camping' ? 'Winkel' : 'Koop merch';
+  }
   const sinceOrder = now - barService.started;
   barButton.disabled = sinceOrder < barServingTime;
   if (barSide) {
@@ -563,7 +585,7 @@ function updateNearby(now) {
       barService.side === barSide && sinceOrder < barServingTime + 2 ? 'Je drankje is klaar.' : '';
     if (barStatus.textContent !== status) barStatus.textContent = status;
   }
-  $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide);
+  $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide) || Boolean(shop);
   if (next === nearby) return;
   nearby = next;
   if (nearby) {
@@ -590,6 +612,10 @@ function positionSigns(world) {
 }
 
 async function start() {
+  const welcome = window.SkumicScores.identify({ festivalStart: true }).then(() => {
+    if (player.artist) showArtistName();
+    else showArtistPicker();
+  });
   await Promise.all([
     document.fonts.load('400 24px "Press Start 2P"'),
     document.fonts.load('700 24px "Pixelify Sans"'),
@@ -719,6 +745,8 @@ async function start() {
     }
     requestAnimationFrame(animate);
   }
+  await welcome;
+  starting = false;
   requestAnimationFrame(animate);
 }
 

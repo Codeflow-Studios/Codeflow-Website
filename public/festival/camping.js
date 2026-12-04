@@ -1,4 +1,4 @@
-import { campingLamps, campingLane, campingRails, campsite, campingTents, groupieTent, inCamping } from './camping-layout.js';
+import { campingDealer, campingLamps, campingLane, campingRails, campsite, campingTents, groupieTent, inCamping } from './camping-layout.js';
 import { managerReactionTime } from './paintball.js';
 import { addAreaCharacters } from './characters.js';
 
@@ -127,6 +127,14 @@ export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers)
   trail(pathX, 82.2, 3.65, 34.4);
   trail(-41.8, 78.9, 2.24, 35.5, Math.PI / 2);
   trail(-36.8, 93.0, 2.18, 45.3, Math.PI / 2);
+
+  const dealer = new THREE.Group();
+  dealer.name = 'Camping dealer';
+  yard.add(dealer);
+  const animateDealer = addAreaCharacters(THREE, dealer, [{
+    ...campingDealer, y: .066, size: 2.38, outfit: 5, phase: .8,
+    strolling: true, walking: false, pace: 1, paintTime: 0, color: '#ffffff',
+  }], reduceMotion);
 
   for (const [x, z] of campingLamps) {
     part(yard, cylinder, '#3b424a', x, .20, z, .60, .39, .60);
@@ -319,6 +327,7 @@ export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers)
     grove.visible = !inside;
     if (!inside) return changed;
     animateCrowd(time);
+    animateDealer(time);
     const energy = reaction.react / managerReactionTime;
     const flutter = reduceMotion ? 0 : energy * Math.sin((managerReactionTime - reaction.react) * 78);
     groupie.position.set(flutter * .052, Math.abs(flutter) * .052, 0);

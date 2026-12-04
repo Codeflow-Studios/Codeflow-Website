@@ -7,20 +7,20 @@
   <meta name="description" content="Verken als Gauthier of Matar een nachtelijk 3D-festival in 128-bit-consolestijl en wandel naar de vier Skumic-games.">
   <link rel="canonical" href="https://codeflowstudios.be/festival/">
   <link rel="icon" href="/skumic/assets/logo.webp" type="image/webp">
-  <link rel="stylesheet" href="/festival/style.css?v=festival-security-1">
+  <link rel="stylesheet" href="/festival/style.css?v=festival-welcome-1">
   <link rel="stylesheet" href="/skumic/scores/client.css?v=hall-of-fame-1">
-  <script defer src="/skumic/scores/client.js?v=hall-of-fame-1"></script>
+  <script defer src="/skumic/scores/client.js?v=festival-welcome-1"></script>
   <script type="importmap">
     {
       "imports": {
-        "/festival/artist-head.js": "/festival/artist-head.js?v=festival-security-1",
+        "/festival/artist-head.js": "/festival/artist-head.js?v=festival-welcome-1",
         "/festival/backstage-layout.js": "/festival/backstage-layout.js?v=backstage-1",
         "/festival/backstage.js": "/festival/backstage.js?v=hidden-quests-1",
         "/festival/barber-layout.js": "/festival/barber-layout.js?v=barber-rooftop-1",
         "/festival/barber.js": "/festival/barber.js?v=hidden-quests-1",
-        "/festival/camera.js": "/festival/camera.js?v=merch-neon-1",
-        "/festival/camping.js": "/festival/camping.js?v=hidden-quests-1",
-        "/festival/camping-layout.js": "/festival/camping-layout.js?v=hidden-quests-1",
+        "/festival/camera.js": "/festival/camera.js?v=festival-welcome-1",
+        "/festival/camping.js": "/festival/camping.js?v=festival-welcome-1",
+        "/festival/camping-layout.js": "/festival/camping-layout.js?v=festival-welcome-1",
         "/festival/characters.js": "/festival/characters.js?v=hidden-quests-1",
         "/festival/console-lighting.js": "/festival/console-lighting.js?v=dixie-dash-1",
         "/festival/crowd-models.js": "/festival/crowd-models.js?v=vip-area-1",
@@ -30,13 +30,14 @@
         "/festival/ground-light.js": "/festival/ground-light.js?v=skumic-night-1",
         "/festival/layout.js": "/festival/layout.js?v=hall-of-fame-1",
         "/festival/map.js": "/festival/map.js?v=barber-rooftop-1",
+        "/festival/matar-outfit.js": "/festival/matar-outfit.js?v=festival-welcome-1",
         "/festival/merch-layout.js": "/festival/merch-layout.js?v=merch-neon-1",
         "/festival/merch-stand.js": "/festival/merch-stand.js?v=merch-neon-1",
         "/festival/paintball-visuals.js": "/festival/paintball-visuals.js?v=barber-rooftop-1",
         "/festival/paintball.js": "/festival/paintball.js?v=security-respawn-1",
         "/festival/parking-layout.js": "/festival/parking-layout.js?v=camping-1",
         "/festival/parking.js": "/festival/parking.js?v=hidden-quests-1",
-        "/festival/performer-model.js": "/festival/performer-model.js?v=festival-security-1",
+        "/festival/performer-model.js": "/festival/performer-model.js?v=festival-welcome-1",
         "/festival/pixel-renderer.js": "/festival/pixel-renderer.js?v=marker-aim-1",
         "/festival/portrait.js": "/festival/portrait.js?v=hidden-quests-1",
         "/festival/quests.js": "/festival/quests.js?v=hidden-quests-2",
@@ -107,6 +108,10 @@
         <div class="nearby-copy"><strong>Drankbar</strong><span id="bar-status" role="status"></span></div>
         <button type="button" id="order-drink" class="play-button"><kbd>E</kbd> Neem een drankje</button>
       </div>
+      <div id="shop-card" class="nearby pickup-card" hidden>
+        <strong id="shop-name"></strong>
+        <a id="shop-link" class="play-button" href="https://www.skumic.be/category/all-products" target="_blank" rel="noopener" aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd><span id="shop-action"></span></a>
+      </div>
       <div id="nearby" class="nearby" hidden>
         <div class="nearby-copy"><span id="nearby-type" class="eyebrow"></span><strong id="nearby-title"></strong></div>
         <button class="play-button" id="enter-game" type="button"><kbd>E</kbd><span>Speel</span></button>
@@ -143,7 +148,7 @@
         <strong>Gauthier</strong>
       </button>
       <button type="button" class="artist-card" data-artist="matar">
-        <img src="/festival/avatars/matar-card.webp?v=festival-security-1" alt="" width="400" height="430">
+        <img src="/festival/avatars/matar-card.webp?v=festival-welcome-1" alt="" width="400" height="430">
         <strong>Matar</strong>
       </button>
     </div>
@@ -175,6 +180,6 @@
   <dialog id="ejection-dialog" aria-labelledby="ejection-text">
     <p id="ejection-text">BUITENGESMETEN!</p>
   </dialog>
-  <script type="module" src="/festival/main.js?v=security-respawn-1"></script>
+  <script type="module" src="/festival/main.js?v=festival-welcome-1"></script>
 </body>
 </html>

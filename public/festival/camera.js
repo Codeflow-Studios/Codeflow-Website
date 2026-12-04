@@ -229,9 +229,10 @@ export function createCameraRig(THREE, container, reduceMotion) {
           camera.fov = baseFov;
           camera.updateProjectionMatrix();
         }
-        const altitude = camera.aspect < .9 ? 125 : 82;
-        camera.position.set(0, altitude, 49);
-        camera.lookAt(0, 0, -4);
+        const narrow = camera.aspect < .9;
+        const centerZ = narrow ? 8 : 11;
+        camera.position.set(0, narrow ? 125 : 88, centerZ + 53);
+        camera.lookAt(0, 0, centerZ);
         return;
       }
       manualLookTime = Math.max(0, manualLookTime - dt);

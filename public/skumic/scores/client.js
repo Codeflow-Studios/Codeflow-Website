@@ -70,7 +70,7 @@
     }
     return result;
   }
-  function askPlayer() {
+  function askPlayer(festivalStart) {
     return new Promise(resolve => {
       const returnTo = document.activeElement;
       const dialog = document.createElement('dialog');
@@ -78,14 +78,18 @@
       dialog.setAttribute('aria-labelledby', 'sk-score-heading');
       dialog.innerHTML = '<form>' +
         '<h2 id="sk-score-heading">Speel voor de top</h2>' +
-        '<p>Voor topspelers zijn er prijzen te winnen.</p>' +
+        '<p>' + (festivalStart
+          ? 'Meld je één keer aan voor alle vier de games op het festival.'
+          : 'Voor topspelers zijn er prijzen te winnen.') + '</p>' +
         '<label for="sk-score-email">E-mailadres</label>' +
         '<input id="sk-score-email" type="email" name="email" placeholder="jij@voorbeeld.be" autocomplete="email" maxlength="254" required>' +
         '<label for="sk-score-name">Spelersnaam</label>' +
         '<input id="sk-score-name" type="text" name="playerName" placeholder="Je bijnaam" autocomplete="nickname" minlength="2" maxlength="32" required aria-describedby="sk-score-purpose">' +
         '<p class="sk-score-purpose" id="sk-score-purpose">Je naam verschijnt bij je score in de Skumic Hall of Fame. Je e-mailadres blijft privé. We gebruiken het om je scores te koppelen en winnaars te contacteren.</p>' +
         '<p class="sk-score-error" role="alert" hidden></p>' +
-        '<div class="sk-score-actions"><button type="button" class="sk-score-back">Terug</button><button type="submit">Verder spelen</button></div>' +
+        '<div class="sk-score-actions"><button type="button" class="sk-score-back">' +
+        (festivalStart ? 'Verder zonder scores' : 'Terug') + '</button><button type="submit">' +
+        (festivalStart ? 'Start festival' : 'Verder spelen') + '</button></div>' +
         '<a href="https://codeflowstudios.be' + rankingPath + '" target="_blank" rel="noopener">Bekijk de Skumic Hall of Fame</a>' +
         '</form>';
       const form = dialog.querySelector('form');
@@ -142,12 +146,12 @@
       for (const origin of trusted) parent.postMessage({ type: 'skumic-scores:request' }, origin);
     });
   }
-  async function identify() {
+  async function identify({ festivalStart = false } = {}) {
     if (!login) {
       login = (async () => {
         const festivalFrame = new URL(location.href).searchParams.has('skumicSession');
         const session = (festivalFrame && await frameSession()) || current();
-        return session?.named ? session : await askPlayer();
+        return session?.named ? session : await askPlayer(festivalStart);
       })();
     }
     try { return await login; } finally { login = null; }
