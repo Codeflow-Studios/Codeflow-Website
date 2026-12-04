@@ -74,6 +74,8 @@ const held = new Set();
 const signs = new Map();
 const legend = new Map();
 const stick = { x: 0, z: 0, pointer: null };
+const walkDeflection = .5;
+const movementDeadZone = .075;
 const touchControls = matchMedia('(pointer: coarse)');
 const northKeys = ['arrowup', 'z', 'w'];
 const southKeys = ['arrowdown', 's'];
@@ -204,14 +206,15 @@ artistDialog.addEventListener('close', () => worldElement.focus({ preventScroll:
 function updateStick(event) {
   if (event.pointerId !== stick.pointer) return;
   const zone = joystick.getBoundingClientRect();
-  const limit = zone.width * .34;
+  const limit = zone.width * .44;
+  const knobTravel = zone.width * .34;
   const x = event.clientX - (zone.left + zone.width / 2);
   const z = event.clientY - (zone.top + zone.height / 2);
   const length = Math.hypot(x, z);
   const divisor = Math.max(limit, length);
   stick.x = x / divisor;
   stick.z = z / divisor;
-  joystickKnob.style.transform = `translate(${stick.x * limit}px, ${stick.z * limit}px)`;
+  joystickKnob.style.transform = `translate(${stick.x * knobTravel}px, ${stick.z * knobTravel}px)`;
 }
 
 joystick.addEventListener('pointerdown', event => {
@@ -565,11 +568,14 @@ touchControls.addEventListener('change', updateLookHint);
 
 function walk(elapsed) {
   const pressed = keys => Number(keys.some(key => held.has(key)));
-  const side = pressed(eastKeys) - pressed(westKeys) + stick.x;
-  const forward = pressed(southKeys) - pressed(northKeys) + stick.z;
+  const keyboardSide = pressed(eastKeys) - pressed(westKeys);
+  const keyboardForward = pressed(southKeys) - pressed(northKeys);
+  const analog = keyboardSide === 0 && keyboardForward === 0;
+  const side = keyboardSide + stick.x;
+  const forward = keyboardForward + stick.z;
   const length = Math.hypot(side, forward);
   const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation);
-  const moving = !privateOverview && length >= .075;
+  const moving = !privateOverview && length > movementDeadZone;
   const yaw = rig?.movementYaw(moving) ?? 0;
   player.speed = 0;
   player.strafe = 0;
@@ -579,9 +585,12 @@ function walk(elapsed) {
   const steeringYaw = yaw + wobble * (reduceMotion ? .15 : .31);
   const x = side * Math.cos(steeringYaw) + forward * Math.sin(steeringYaw);
   const z = forward * Math.cos(steeringYaw) - side * Math.sin(steeringYaw);
-  const pace = held.has('shift') || sprinting ? runningSpeed : walkingSpeed;
+  const walkFraction = analog ? Math.min(1, (length - movementDeadZone) / (walkDeflection - movementDeadZone)) : 1;
+  const sprintFraction = held.has('shift') || sprinting ? 1 :
+    analog ? Math.max(0, (length - walkDeflection) / (1 - walkDeflection)) : 0;
+  const pace = walkFraction * (walkingSpeed + sprintFraction * (runningSpeed - walkingSpeed));
   const drinkingPace = player.drinking === null ? 1 : .6;
-  const speed = pace * drinkingPace * (1 - .24 * player.drunk + .08 * wobble) / Math.max(length, 1);
+  const speed = pace * drinkingPace * (1 - .24 * player.drunk + .08 * wobble) / length;
   const previousX = player.x;
   const previousZ = player.z;
   const newX = player.x + x * speed * elapsed;
