@@ -64,6 +64,8 @@ export const sideStands = [
 
 export const festivalBar = { x: 13.2, z: 18.05, width: 10.8, depth: 5.5 };
 export const barServingTime = 2.15;
+export const drinkPickupTime = .18;
+export const drinkAnimationTime = 1.65;
 export const drunkennessDuration = 10;
 export const barSides = [
   { direction: 'north', heading: Math.PI, normalX: 0, normalZ: -1, offset: -1.95 },
@@ -90,9 +92,14 @@ export function barCounterAt(x, z) {
   return null;
 }
 
+export function drinkLift(progress) {
+  const phase = Math.max(0, Math.min(1, (progress - .11) / .24, (1 - progress) / .32));
+  return phase * phase * (3 - 2 * phase);
+}
+
 export function drinkReady(service, side, time) {
   const elapsed = time - service.started;
-  return service.side === side && elapsed >= barServingTime && elapsed < barServingTime + 2;
+  return service.side === side && elapsed >= barServingTime && elapsed < barServingTime + drinkPickupTime;
 }
 
 export const benches = [

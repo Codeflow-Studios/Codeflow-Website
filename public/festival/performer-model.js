@@ -2,7 +2,7 @@ import { addArtistHead } from './artist-head.js';
 import { sculptGauthierOutfit } from './gauthier-outfit.js';
 import { sculptMatarOutfit } from './matar-outfit.js';
 import { markerGrip, markerTip } from './paintball.js';
-import { playerFloorHeight } from './layout.js';
+import { drinkAnimationTime, drinkLift, drinkPickupTime, playerFloorHeight } from './layout.js';
 
 const supportGrip = { x: .10, y: -.005, z: .22 };
 
@@ -236,8 +236,23 @@ export function createPerformerModels(THREE, scene, withMarker, pickupGroup = nu
     return marker;
   }
 
+  function buildDrinkCup(parent) {
+    const cup = joint(parent, 0, 0, 0);
+    cup.name = 'Player drink cup';
+    const shape = sculpt(cup);
+    shape.shell([[-.106,.054,.054],[-.091,.060,.060],[.076,.084,.084],[.101,.088,.088]], '#b75e42', 12);
+    shape.shell([[-.013,.071,.071],[.018,.076,.076]], '#f5cb73', 12);
+    shape.shell([[.085,.087,.087],[.106,.091,.091],[.107,.073,.073],[.084,.071,.071]], '#faf0cf', 12);
+    shape.shell([[.087,.072,.072],[.088,0,0]], '#653a2c', 12);
+    shape.finish();
+    cup.visible = false;
+    return cup;
+  }
+
   if (pickupGroup) buildMarker(pickupGroup);
-  return { gauthier: buildGauthier(), matar: buildMatar() };
+  const models = { gauthier: buildGauthier(), matar: buildMatar() };
+  if (withMarker) for (const model of Object.values(models)) model.cup = buildDrinkCup(model.chest);
+  return models;
 }
 
 export function createPerformer(THREE, scene, pickupGroup, loading) {
@@ -254,9 +269,12 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
   lowerAxis.normalize();
 
   function gripMarker(model, arm, x, y, z) {
-    const { side, shoulder, elbow } = arm;
     model.marker.localToWorld(target.set(x,y,z));
     model.chest.worldToLocal(target);
+    reachHand(arm);
+  }
+
+  function reachHand({ side, shoulder, elbow }) {
     direction.subVectors(target, shoulder.position);
     const upperLength = elbow.position.length();
     const reach = THREE.MathUtils.clamp(direction.length(),
@@ -303,8 +321,10 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     model.pelvis.position.y=1.17+(.012-.036*stride*stride-.037*run)*motion+idle*.004-compression*.14;
     model.pelvis.rotation.y=stride*.045*motion*longitudinal;
     model.pelvis.rotation.z=-lateral*.035*motion+stagger;
-    const equipped = player.hasPaintball;
+    const drinking = player.drinking !== null && !overview;
+    const equipped = player.hasPaintball && !drinking;
     model.marker.visible = equipped;
+    model.cup.visible = drinking && player.drinking * drinkAnimationTime >= drinkPickupTime;
     model.chest.rotation.set((equipped ? .08 : 0)+(.055+.072*run)*motion*longitudinal,
       (equipped ? -.55 : 0)-stride*.06*motion*longitudinal,
       (swing*.025-lateral*.11)*motion+stagger*.55);
@@ -326,6 +346,17 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
           0, side * (.19 + airborne * .12));
         elbow.rotation.set(-.28 - motion * .24 - airborne * .28, 0, 0);
       }
+    }
+    if (drinking) {
+      const lift = drinkLift(player.drinking);
+      const hand = model.arms[0];
+      model.chest.rotation.y += .10 * lift;
+      model.head.rotation.set(-.12 * lift, -.14 * lift, .025 * lift);
+      model.cup.position.set(-.38 + .29 * lift, .57 + (model.head.position.y - .56) * lift, .34 - .08 * lift);
+      model.cup.rotation.x = -.87 * lift;
+      target.copy(model.cup.position);
+      target.x -= .055;
+      reachHand(hand);
     }
     for(const {side,hip,knee,foot} of model.legs){
       // Target the sole first so the planted foot sits flat while the pelvis moves.

@@ -1,4 +1,4 @@
-import { barServingTime, barSides, benches, festivalBar, grounds, lanterns, paths, sideStands, stagePad, trees, venues } from './layout.js';
+import { barServingTime, barSides, benches, drinkAnimationTime, drinkLift, drinkPickupTime, festivalBar, grounds, lanterns, paths, sideStands, stagePad, trees, venues } from './layout.js';
 import { merchCanopy, merchFoot, merchNeonPower, merchStand } from './merch-layout.js';
 import { drawMarquee } from './stage-murals.js';
 import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
@@ -355,7 +355,26 @@ export function createFlatWorld(container, paintball, service, security) {
       const sway = reduceMotion.matches ? 0 : side*Math.sin(time*12)*.12;
       ctx.translate(sway,0);
       ctx.drawImage(sprite, -width / 2, .68 - size - height*1.45, width, size);
-      if (player.hasPaintball) {
+      if (player.drinking !== null) {
+        const lift = drinkLift(player.drinking);
+        const x = -.97 + .78 * lift;
+        const y = -2.40 - 1.07 * lift - height * 1.45;
+        ctx.strokeStyle = '#bf896b';
+        ctx.lineWidth = .23;
+        ctx.beginPath();
+        ctx.moveTo(-.69, -2.30 - height * 1.45);
+        ctx.lineTo(-1.04, -2.14 - height * 1.45);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        if (player.drinking * drinkAnimationTime >= drinkPickupTime) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(lift * .65);
+          rectangle(0, -.12, .33, .49, '#c76542');
+          rectangle(0, -.36, .40, .10, '#faf0cf');
+          ctx.restore();
+        }
+      } else if (player.hasPaintball) {
         ctx.save();
         const dx = Math.sin(player.heading), dz = Math.cos(player.heading);
         const elevation = player.paintElevation || 0;

@@ -1,4 +1,4 @@
-import { atWheelEntrance, barCounterAt, barServingTime, drinkReady, drunkennessDuration,
+import { atWheelEntrance, barCounterAt, barServingTime, drinkAnimationTime, drinkPickupTime, drunkennessDuration,
   entrance, hiddenAreaAt, movePlayer, playerFloorHeight, stagePad, venues, visibleInArea, wheelExit } from './layout.js';
 import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
@@ -67,7 +67,7 @@ let preferredArtist = null;
 try { preferredArtist = localStorage.getItem(artistKey); } catch { /* Private storage can be unavailable. */ }
 const player = { ...entrance, barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
   hasPaintball: false, markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0,
-  drunk: 0, drunkPhase: 0,
+  drinking: null, drunk: 0, drunkPhase: 0,
   artist: Object.hasOwn(artistNames, preferredArtist) ? preferredArtist : null };
 const visited = new Set();
 const held = new Set();
@@ -150,6 +150,7 @@ ejection.addEventListener('cancel', event => event.preventDefault());
 
 function ejectPlayer(now) {
   ejectionUntil = now + 3000;
+  if (player.drinking !== null) drinkAt = Infinity;
   clearInput();
   toggleSprint(false);
   sprintButton.hidden = true;
@@ -319,11 +320,11 @@ function orderDrink() {
   const side = player.barberElevation === null && barCounterAt(player.x, player.z);
   if (!side) return false;
   const now = performance.now() / 1000;
-  if (now - barService.started < barServingTime) return false;
+  if (drinkAt !== Infinity && now < drinkAt) return false;
   updateDrunkenness(now);
   barService.side = side;
   barService.started = now;
-  drinkAt = now + barServingTime;
+  drinkAt = now + barServingTime + drinkAnimationTime;
   barButton.disabled = true;
   return true;
 }
@@ -334,6 +335,8 @@ function updateDrunkenness(now) {
     drunkUntil = drinkAt + drunkennessDuration;
     drinkAt = Infinity;
   }
+  const drinkTime = now - (drinkAt - drinkAnimationTime);
+  player.drinking = drinkTime >= 0 ? drinkTime / drinkAnimationTime : null;
   const remaining = Math.max(0, drunkUntil - now);
   const drunk = remaining > 0;
   player.drunkPhase = drunk ? now - drunkSince : 0;
@@ -577,7 +580,8 @@ function walk(elapsed) {
   const x = side * Math.cos(steeringYaw) + forward * Math.sin(steeringYaw);
   const z = forward * Math.cos(steeringYaw) - side * Math.sin(steeringYaw);
   const pace = held.has('shift') || sprinting ? runningSpeed : walkingSpeed;
-  const speed = pace * (1 - .24 * player.drunk + .08 * wobble) / Math.max(length, 1);
+  const drinkingPace = player.drinking === null ? 1 : .6;
+  const speed = pace * drinkingPace * (1 - .24 * player.drunk + .08 * wobble) / Math.max(length, 1);
   const previousX = player.x;
   const previousZ = player.z;
   const newX = player.x + x * speed * elapsed;
@@ -616,12 +620,17 @@ function updateNearby(now) {
     shopAction.textContent = shop === 'camping' ? 'Winkel' : 'Koop merch';
   }
   const sinceOrder = now - barService.started;
-  barButton.disabled = sinceOrder < barServingTime;
+  barButton.disabled = drinkAt !== Infinity && now < drinkAt;
   if (barSide) {
     const name = barNames[barSide] ?? 'Drankbar';
     if (barName.textContent !== name) barName.textContent = name;
-    const status = sinceOrder < barServingTime ? 'In de maak…' :
-      drinkReady(barService, barSide, now) ? 'Je drankje is klaar.' : '';
+    let status = '';
+    if (drinkAt !== Infinity && now < drinkAt) {
+      if (sinceOrder < barServingTime) status = 'In de maak…';
+      else if (barService.side === barSide) {
+        status = sinceOrder < barServingTime + drinkPickupTime ? 'Je drankje is klaar.' : 'Aan het drinken…';
+      }
+    }
     if (barStatus.textContent !== status) barStatus.textContent = status;
   }
   $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide) || Boolean(shop);
@@ -739,7 +748,8 @@ async function start() {
             player.paintElevation = rig.paintElevation;
           }
           const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation);
-          const firing = player.hasPaintball && !privateOverview && (paintQueued || held.has('f') || paintPointer !== null);
+          const firing = player.hasPaintball && player.drinking === null && !privateOverview &&
+            (paintQueued || held.has('f') || paintPointer !== null);
           paintball.update(player, dt, firing, player.heading, player.paintElevation);
           paintQueued = false;
           if (security.update(player, dt, Boolean(rig))) {
@@ -762,7 +772,7 @@ async function start() {
       updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);
-      if (player.hasPaintball && !(rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation))) {
+      if (player.hasPaintball && player.drinking === null && !(rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation))) {
         const point = paintball.preview(player, player.heading, player.paintElevation);
         const aim = (world.projectPaint || world.project)(point.x, point.y, point.z);
         paintAim.classList.toggle('on-target', Boolean(point.onTarget));
