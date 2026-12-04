@@ -1,4 +1,4 @@
-import { atWheelEntrance, barCounterAt, barServingTime, entrance, hiddenAreaAt, movePlayer, playerFloorHeight, venues, visibleInArea, wheelExit } from './layout.js';
+import { atWheelEntrance, barCounterAt, barServingTime, entrance, hiddenAreaAt, movePlayer, playerFloorHeight, stagePad, venues, visibleInArea, wheelExit } from './layout.js';
 import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
@@ -7,6 +7,7 @@ import { createQuests } from './quests.js';
 import { createSecurity, runningSpeed, walkingSpeed } from './security.js';
 import { campingDealer, inCamping } from './camping-layout.js';
 import { merchStand } from './merch-layout.js';
+import { createStandScores } from './stand-scores.js';
 
 const $ = id => document.getElementById(id);
 const worldElement = $('world');
@@ -42,6 +43,7 @@ const paintball = createPaintball((hits, impact) => {
   lastHit = { ...impact, until: performance.now() + hitMarkerDuration };
 }, reduceMotion, security);
 const nearbyCard = $('nearby');
+const showStandScores = createStandScores($('stand-scores'), window.SkumicScores.standScores);
 const barCard = $('bar-counter');
 const barButton = $('order-drink');
 const barStatus = $('bar-status');
@@ -285,6 +287,7 @@ async function enterGame() {
   gameUrl.searchParams.set('skumicSession', '1');
   frame.src = gameUrl.href;
   frame.dataset.skumicScores = '';
+  showStandScores(null);
   gameDialog.showModal();
   gameView.append(frame);
   visited.add(game.id);
@@ -586,6 +589,9 @@ function updateNearby(now) {
     if (barStatus.textContent !== status) barStatus.textContent = status;
   }
   $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide) || Boolean(shop);
+  const onPad = next && !rig?.overview && player.artist && barberElevation === null &&
+    Math.abs(x - next.doorX) <= stagePad.halfWidth && Math.abs(z - next.doorZ) <= stagePad.halfDepth;
+  showStandScores(onPad ? next : null);
   if (next === nearby) return;
   nearby = next;
   if (nearby) {

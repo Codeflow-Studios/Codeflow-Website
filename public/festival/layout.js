@@ -15,30 +15,32 @@ export function atWheelEntrance(x, z) {
   return Math.abs(x - wheel.x) < .85 && z <= wheelFront + .02 && z >= wheelFront - .30;
 }
 
+export const stagePad = { halfWidth: 3.2, halfDepth: 1.99 };
+
 export const venues = [
   {
     id: 'crowd', title: 'Crowd Surfing', type: 'Crowdsurf arcade',
     color: '#c9fa79', cover: '/skumic/assets/crowd-surfing.webp',
     x: 0, z: -31, width: 24, depth: 12, signHeight: 10.6,
-    doorX: 0, doorZ: -20, url: '/skumic/games/crowd-surfing/index.html?v=hall-of-fame-1',
+    doorX: 0, doorZ: -20, url: '/skumic/games/crowd-surfing/index.html?v=hall-of-champs-1',
   },
   {
     id: 'fighters', title: 'Stage Fighters', type: 'Meppn, detsn & dokkn',
     color: '#ff9b88', cover: '/skumic/assets/meppn.webp', keyboard: true,
     x: -33, z: 0, width: 20, depth: 13, signHeight: 8.6,
-    doorX: -33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/?v=hall-of-fame-1',
+    doorX: -33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/?v=hall-of-champs-1',
   },
   {
     id: 'rave', title: 'Rave Rush', type: 'Bluvn goan met Skumic',
     color: '#c4b0ff', cover: '/skumic/assets/bluvn.webp',
     x: 33, z: 0, width: 20, depth: 13, signHeight: 8.8,
-    doorX: 33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/games/bluvn-goan/?v=hall-of-fame-1',
+    doorX: 33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/games/bluvn-goan/?v=hall-of-champs-1',
   },
   {
     id: 'dixie', title: 'Dixie Dash', type: 'Drum-’n-bass arcade',
     color: '#ffa6d3', cover: '/skumic/assets/dixie-dash.webp',
     x: -15, z: 32, width: 13, depth: 7, signHeight: 6.2,
-    doorX: -15, doorZ: 38.5, url: '/skumic/games/dixie-dash/index.html?v=hall-of-fame-1',
+    doorX: -15, doorZ: 38.5, url: '/skumic/games/dixie-dash/index.html?v=hall-of-champs-1',
   },
 ];
 

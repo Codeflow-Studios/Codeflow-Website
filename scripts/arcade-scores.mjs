@@ -83,7 +83,7 @@ function createStore(dir, now) {
   const rank = sql('SELECT count(*)+1 AS position FROM highscores WHERE game=? AND (score>? OR (score=? AND (achieved<? OR (achieved=? AND player<?))))');
   const lookupName = sql('SELECT name FROM player_names WHERE player=?');
   const rankings = 'FROM highscores JOIN players ON players.id=highscores.player LEFT JOIN player_names ON player_names.player=players.id WHERE game=? ORDER BY score DESC,achieved,highscores.player';
-  const top = sql(`SELECT ${publicAlias},highscores.score ${rankings} LIMIT 25`);
+  const top = sql(`SELECT ${publicAlias},highscores.score ${rankings} LIMIT ?`);
   const privateTop = sql(`SELECT ${publicAlias},players.email,highscores.score,highscores.achieved ${rankings} LIMIT 100`);
   let nextCleanup = 0;
   function register(email, name) {
@@ -139,7 +139,8 @@ function createStore(dir, now) {
   return {
     register, start, finish,
     session: token => getSession.get(sha(token), now()),
-    leaderboard: game => top.all(game),
+    leaderboard: (game, limit = 25) => top.all(game, limit),
+    personalScore: (game, id) => personal.get(game, id)?.score ?? null,
     privateTop: game => privateTop.all(game),
     close: () => db.close(),
   };
@@ -187,6 +188,7 @@ export function createArcadeScores({ env, now }) {
         return;
       }
       const action = pathname.slice(base.length).replace(/\/$/, '');
+      const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || '')?.[1];
       if (['GET','HEAD'].includes(req.method)) {
         if (action === '/health') {
           db(); send(req, res, 200, { ready: true }); return;
@@ -194,7 +196,15 @@ export function createArcadeScores({ env, now }) {
         const game = url.searchParams.get('game');
         if (action !== '/leaderboard' || !validGame(game)) fail(404, 'Onbekende ranglijst.');
         const { title, unit } = arcadeGames[game];
-        send(req, res, 200, { game, title, unit, leaders: db().leaderboard(game) }); return;
+        const store = db();
+        if (url.searchParams.get('scope') === 'stand') {
+          const player = token && store.session(token);
+          send(req, res, 200, { game, title, unit, leaders: store.leaderboard(game, 5),
+            signedIn: Boolean(player), ownScore: player ? store.personalScore(game, player.id) : null });
+        } else {
+          send(req, res, 200, { game, title, unit, leaders: store.leaderboard(game) });
+        }
+        return;
       }
       if (req.method !== 'POST' || !origin) fail(405, 'Ongeldige aanvraag.');
       limit('all', 1500);
@@ -214,7 +224,6 @@ export function createArcadeScores({ env, now }) {
         limit('register:' + ip, 12);
         send(req, res, 201, db().register(email, name)); return;
       }
-      const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || '')?.[1];
       const player = token && db().session(token);
       if (!player) fail(401, 'Je speelsessie is verlopen. Vul je e-mailadres opnieuw in.');
       limit('player:' + player.id, 75);

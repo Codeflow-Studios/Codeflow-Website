@@ -1,4 +1,4 @@
-import { barServingTime, barSides, benches, festivalBar, grounds, lanterns, paths, sideStands, trees, venues } from './layout.js';
+import { barServingTime, barSides, benches, festivalBar, grounds, lanterns, paths, sideStands, stagePad, trees, venues } from './layout.js';
 import { merchCanopy, merchFoot, merchNeonPower, merchStand } from './merch-layout.js';
 import { drawMarquee } from './stage-murals.js';
 import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
@@ -182,7 +182,10 @@ export function createFlatWorld(container, paintball, service, security) {
       rectangle(zone.x, zone.z, zone.width - .55, zone.depth - .55, deck);
       const image = covers[i];
       ctx.drawImage(image, zone.x - zone.width * .41, zone.z - zone.depth * .36, zone.width * .82, zone.depth * .67);
-      rectangle(zone.doorX, zone.doorZ, 4.2, .24, zone.color);
+      for (const dx of [-stagePad.halfWidth, stagePad.halfWidth]) {
+        rectangle(zone.doorX + dx, zone.doorZ, .14, stagePad.halfDepth * 2, '#fff28b');
+        rectangle(zone.doorX + dx * .81, zone.doorZ + stagePad.halfDepth, .92, .14, '#fff28b');
+      }
     }
     const gate = nearby || marked;
     if (gate) {

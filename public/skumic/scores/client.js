@@ -1,5 +1,5 @@
 (() => {
-  const rankingPath = '/skumic/scores/?v=hall-of-fame-1';
+  const rankingPath = '/skumic/scores/?v=hall-of-champs-1';
   const net = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
     ? location.origin : 'https://codeflow-studios-production.up.railway.app';
   const endpoint = net + '/api/skumic-scores';
@@ -47,7 +47,7 @@
       anchor.href = 'https://codeflowstudios.be' + rankingPath;
       anchor.target = '_blank';
       anchor.rel = 'noopener';
-      anchor.textContent = 'Skumic Hall of Fame';
+      anchor.textContent = 'Skumic Hall of Champs';
       toast.append(' ', anchor);
     }
     toast.hidden = false;
@@ -85,12 +85,12 @@
         '<input id="sk-score-email" type="email" name="email" placeholder="jij@voorbeeld.be" autocomplete="email" maxlength="254" required>' +
         '<label for="sk-score-name">Spelersnaam</label>' +
         '<input id="sk-score-name" type="text" name="playerName" placeholder="Je bijnaam" autocomplete="nickname" minlength="2" maxlength="32" required aria-describedby="sk-score-purpose">' +
-        '<p class="sk-score-purpose" id="sk-score-purpose">Je naam verschijnt bij je score in de Skumic Hall of Fame. Je e-mailadres blijft privé. We gebruiken het om je scores te koppelen en winnaars te contacteren.</p>' +
+        '<p class="sk-score-purpose" id="sk-score-purpose">Je naam verschijnt bij je score in de Skumic Hall of Champs. Je e-mailadres blijft privé. We gebruiken het om je scores te koppelen en winnaars te contacteren.</p>' +
         '<p class="sk-score-error" role="alert" hidden></p>' +
         '<div class="sk-score-actions"><button type="button" class="sk-score-back">' +
         (festivalStart ? 'Verder zonder scores' : 'Terug') + '</button><button type="submit">' +
         (festivalStart ? 'Start festival' : 'Verder spelen') + '</button></div>' +
-        '<a href="https://codeflowstudios.be' + rankingPath + '" target="_blank" rel="noopener">Bekijk de Skumic Hall of Fame</a>' +
+        '<a href="https://codeflowstudios.be' + rankingPath + '" target="_blank" rel="noopener">Bekijk de Skumic Hall of Champs</a>' +
         '</form>';
       const form = dialog.querySelector('form');
       const email = form.elements.email;
@@ -212,6 +212,9 @@
     void send(record, ticket.token, true);
   }
   window.addEventListener('online', flush);
-  window.SkumicScores = { identify, begin, finish, leaderboard: game => request('leaderboard?game=' + encodeURIComponent(game)) };
+  window.SkumicScores = { identify, begin, finish,
+    leaderboard: game => request('leaderboard?game=' + encodeURIComponent(game)),
+    standScores: game => request('leaderboard?game=' + encodeURIComponent(game) + '&scope=stand', undefined, current()?.token),
+  };
   flush();
 })();

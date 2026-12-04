@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { barServingTime, barSides, benches, festivalBar, hiddenAreaAt, lanterns, sideStands, trees, venues, visibleInArea } from './layout.js';
+import { barServingTime, barSides, benches, festivalBar, hiddenAreaAt, lanterns, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
@@ -545,9 +545,9 @@ export function createWorld(container, reduceMotion, paintball, service, securit
       box('#303747', x + contact * (w / 2 - .68), .25, z + d / 2 + .61, 1.12, .5, 1.17);
     }
     for (let i = 0; i < 3; i++) box('#56596c', x, .30 - .10 * i, z + d / 2 + .3 + .32 * i, 6, .52 - .14 * i, .59);
-    for (const dx of [-3.2, 3.2]) {
-      strip(x + dx, venue.doorZ, .13, 3.9, yellow);
-      strip(x + dx * .81, venue.doorZ + 1.99, .91, .13, yellow);
+    for (const dx of [-stagePad.halfWidth, stagePad.halfWidth]) {
+      strip(venue.doorX + dx, venue.doorZ, .13, stagePad.halfDepth * 2 - .08, yellow);
+      strip(venue.doorX + dx * .81, venue.doorZ + stagePad.halfDepth, .91, .13, yellow);
     }
   }
 

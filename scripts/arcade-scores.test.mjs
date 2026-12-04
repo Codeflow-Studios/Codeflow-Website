@@ -91,6 +91,27 @@ test('arcade scores stay private and persist across server restarts', async t =>
   time += 60_000;
   const comboScore = await api('finish', {run:longCrowdRun.data.run, score:25_000}, token);
   assert.deepEqual(comboScore.data, {best:25_000, rank:1});
+
+  for (let i = 0; i < 5; i++) {
+    const player = await api('register', {email:`preview-${i}@example.test`, name:`Challenger ${i + 1}`});
+    assert.equal(player.status, 201);
+    await run('crowd', player.data.token, 1_000 + i);
+  }
+  const personal = await api('leaderboard?game=crowd&scope=stand', undefined, another.token);
+  assert.equal(personal.status, 200);
+  assert.equal(personal.data.signedIn, true);
+  assert.equal(personal.data.ownScore, 160);
+  assert.deepEqual(personal.data.leaders.map(({score}) => score), [25_000, 1_004, 1_003, 1_002, 1_001]);
+  assert.ok(personal.data.leaders.every(row => Object.keys(row).sort().join(',') === 'alias,score'));
+  const guest = await api('leaderboard?game=crowd&scope=stand');
+  assert.deepEqual(guest.data, { ...personal.data, signedIn:false, ownScore:null });
+  const newGame = await api('leaderboard?game=dixie&scope=stand', undefined, another.token);
+  assert.equal(newGame.data.signedIn, true);
+  assert.equal(newGame.data.ownScore, null);
+  const publicBoard = await api('leaderboard?game=crowd', undefined, another.token);
+  assert.equal(publicBoard.data.leaders.length, 7);
+  assert.equal(Object.hasOwn(publicBoard.data, 'ownScore'), false);
+
   const adminRequest = (path, { method = 'GET', body, headers = {} } = {}) => new Promise((resolve, reject) => {
     const req = request(root + path, { method, headers: { Host:'admin.example.test', ...headers } }, res => {
       let text = '';

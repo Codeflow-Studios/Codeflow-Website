@@ -48,7 +48,7 @@ export function serveRankedFighters(req, res, pathname) {
         if (!source.includes('</head>') || !source.includes('src="/app.js"')) throw new Error('Stage Fighters launcher changed');
         source = source.replace(/((?:src|href|poster)=["'])\/(?!\/)/g, '$1./');
         const scores = '<link rel="stylesheet" href="/skumic/scores/client.css?v=hall-of-fame-1">' +
-          '<script src="/skumic/scores/client.js?v=hall-of-fame-1"></script>' +
+          '<script src="/skumic/scores/client.js?v=hall-of-champs-1"></script>' +
           '<script defer src="/skumic/scores/fighters.js?v=arcade1"></script>';
         source = source.replace('</head>', scores + '</head>');
       } else if (file === 'app.js') {
