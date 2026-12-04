@@ -692,6 +692,10 @@ body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
 @media (max-height: 520px) and (pointer: coarse) {
   .bottom-ui:has(.nearby:not([hidden])) { bottom: calc(var(--bottom) + 82px); }
 }
+@media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+  #stand-scores { top: min(44%, calc(100% - 183px)); }
+  #stand-scores:not([hidden]) + .bottom-ui:has(#nearby:not([hidden])) { bottom: var(--bottom); }
+}
 @media (max-width: 355px) and (pointer: coarse) {
   .paint-count { font-size: 13px; }
 }
