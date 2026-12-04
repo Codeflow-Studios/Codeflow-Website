@@ -16,9 +16,13 @@ async function load(game) {
   document.documentElement.style.setProperty('--accent', color);
   for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.game === game));
   document.querySelector('#game-name').textContent = name;
-  status.textContent = 'Scores laden…';
   status.hidden = false;
   table.hidden = true;
+  if (game === 'fighters') {
+    status.textContent = 'Deze minigame bevat geen highscores.';
+    return;
+  }
+  status.textContent = 'Scores laden…';
   try {
     const result = await window.SkumicScores.leaderboard(game);
     if (selected !== generation) return;

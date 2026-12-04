@@ -4,6 +4,8 @@ export function createStandScores(panel, getScores) {
   const game = panel.querySelector('#stand-score-game');
   const unit = panel.querySelector('#stand-score-unit');
   const own = panel.querySelector('#stand-own-score');
+  const summary = panel.querySelector('.stand-score-label');
+  const personal = panel.querySelector('.stand-own-score');
   const formatScore = new Intl.NumberFormat('nl-BE');
   let active = null;
   let generation = 0;
@@ -17,14 +19,16 @@ export function createStandScores(panel, getScores) {
 
     panel.style.setProperty('--accent', venue.color);
     game.textContent = venue.title;
-    panel.setAttribute('aria-busy', 'true');
+    const scored = venue.scored !== false;
+    summary.hidden = personal.hidden = !scored;
+    panel.setAttribute('aria-busy', String(scored));
     status.hidden = false;
-    status.textContent = 'Scores laden…';
+    status.textContent = scored ? 'Scores laden…' : 'Deze minigame bevat geen highscores.';
     unit.textContent = '';
     own.textContent = '—';
     rows.replaceChildren();
 
-    void load(venue, request);
+    if (scored) void load(venue, request);
   }
 
   async function load(venue, request) {
