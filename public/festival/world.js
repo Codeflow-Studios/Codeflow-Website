@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { barServingTime, barSides, benches, festivalBar, hiddenAreaAt, lanterns, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
+import { barSides, benches, drinkReady, festivalBar, hiddenAreaAt, lanterns, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
@@ -497,9 +497,8 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     scene.add(lantern);
     return { staff, update(time, upstairs) {
       lantern.intensity = upstairs ? 18 : 67;
-      const elapsed = time - service.started;
       for (const [direction, drink] of drinks) {
-        drink.visible = service.side === direction && elapsed >= barServingTime && elapsed < barServingTime + 2;
+        drink.visible = drinkReady(service, direction, time);
       }
     } };
   }
@@ -698,10 +697,10 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   const animatePaintball = addPaintballEffects(THREE, scene, paintball, reduceMotion);
   const loading = new THREE.LoadingManager();
   const portraitsReady = new Promise(resolve => { loading.onLoad = resolve; });
-  const updateBackstage = addBackstage(THREE, scene, evergreen, loading);
+  const updateBackstage = addBackstage(THREE, scene, evergreen, reduceMotion, loading, service);
   const updateParking = addParking(THREE, scene, evergreen, loading);
   const updateCamping = addCamping(THREE, scene, evergreen, reduceMotion, loading, campingWalkers);
-  const updateVip = addVip(THREE, scene, evergreen, reduceMotion, loading);
+  const updateVip = addVip(THREE, scene, evergreen, reduceMotion, loading, service);
   const updateBarber = addBarberTent(THREE, scene, reduceMotion, loading);
   const wheelCabin = createWheelCabin(THREE, reduceMotion, loading);
   const animateSecurity = addSecurityModels(THREE, scene, security.guards, loading);
@@ -728,7 +727,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   }
 
   function setSecretAreas(player, overview, time, elapsed, view) {
-    const backstageChanged = updateBackstage(player, overview, paintball.manager, reduceMotion);
+    const backstageChanged = updateBackstage(player, overview, paintball.manager, time, elapsed);
     const parkingChanged = updateParking(player, overview, paintball.tourManager);
     const campingChanged = updateCamping(player, overview, paintball.groupie, time);
     const vipChanged = updateVip(player, overview, time, elapsed, paintball.bookingAgent, view);

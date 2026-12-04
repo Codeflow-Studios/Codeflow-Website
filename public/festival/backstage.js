@@ -1,8 +1,10 @@
-import { backstageBar, backstageCabins, backstageFences, backstagePassages, backstageTables, backstageYard,
+import { backstageBar, backstageCabins, backstageFences, backstageMusicianRoutes, backstagePassages, backstageTables, backstageYard,
   inBackstage, managerCabin, managerSeat, onBackstageGround } from './backstage-layout.js';
+import { addAreaCharacters, backstageOutfits, walkGuests } from './characters.js';
+import { drinkReady } from './layout.js';
 import { managerReactionTime } from './paintball.js';
 
-export function addBackstage(THREE, scene, spruce, loading) {
+export function addBackstage(THREE, scene, spruce, reduceMotion, loading, barService) {
   const yard = new THREE.Group();
   yard.name = 'Backstage interiors';
   yard.visible = false;
@@ -192,6 +194,27 @@ export function addBackstage(THREE, scene, spruce, loading) {
   box(warm, bar.x + 1.48, 3.42, bar.z, .06, .07, bar.depth - .38, 0, glow);
   box('#222b33', bar.x + .05, 3.48, bar.z + bar.depth / 2 + .22, 1.48, .64, .10);
   sign('BAR', bar.x + .05, 3.48, bar.z + bar.depth / 2 + .28, 1.45, .56, '#c88871', '#211f2a');
+  const drink = new THREE.Group();
+  drink.name = 'Backstage drink';
+  drink.visible = false;
+  drink.position.set(bar.x + 1.14, 1.46, bar.z);
+  yard.add(drink);
+  fixture(drink, cylinder, '#d89951', 0, .13, 0, .21, .26, .21);
+  fixture(drink, cylinder, '#ffe4ba', 0, .261, 0, .215, .035, .215);
+
+  const performers = new THREE.Group();
+  performers.name = 'Backstage musicians';
+  yard.add(performers);
+  const musicians = backstageMusicianRoutes.map(([[x, z], [nextX, nextZ]], i) => ({
+    x, z, y: .056, heading: Math.atan2(nextX - x, nextZ - z), size: 2.19 + (i % 3) * .10,
+    outfit: backstageOutfits[i], musician: true, strolling: true, walking: true, pace: .87 + i * .10,
+    phase: i * 1.6, stop: 1,
+  }));
+  const bartender = {
+    x: bar.x + .03, z: bar.z, y: .06, heading: Math.PI / 2, size: 2.30,
+    outfit: 2, phase: 1.6, barSide: 'backstage', barService,
+  };
+  const animateGuests = addAreaCharacters(THREE, performers, [...musicians, bartender], reduceMotion);
 
   for (const { x, z } of backstageTables) {
     for (const end of [-1, 1]) {
@@ -338,12 +361,15 @@ export function addBackstage(THREE, scene, spruce, loading) {
     fallbackHead.visible = false;
   });
 
-  return function update(player, overview, manager, reduceMotion) {
+  return function update(player, overview, manager, time, dt) {
     const visible = !overview && inBackstage(player.x, player.z);
     const changed = yard.visible !== visible;
     yard.visible = visible;
     grove.visible = !yard.visible;
     if (!yard.visible) return changed;
+    walkGuests(musicians, backstageMusicianRoutes, dt);
+    animateGuests(time);
+    drink.visible = drinkReady(barService, 'backstage', time);
     const energy = manager.react / managerReactionTime;
     const age = managerReactionTime - manager.react;
     const shake = energy * Math.sin(age * 85);

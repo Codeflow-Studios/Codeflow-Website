@@ -298,14 +298,16 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     const idle=reduceMotion?0:Math.sin(time*2.1)*(1-weight);
     const run=THREE.MathUtils.clamp((player.speed-6)/6,0,1);
     const stride=Math.sin(phase), swing=Math.cos(phase);
+    const stagger = reduceMotion || !player.drunk ? 0 :
+      Math.sin(player.drunkPhase * 5.2) * player.drunk * (.035 + .13 * motion);
     model.pelvis.position.y=1.17+(.012-.036*stride*stride-.037*run)*motion+idle*.004-compression*.14;
     model.pelvis.rotation.y=stride*.045*motion*longitudinal;
-    model.pelvis.rotation.z=-lateral*.035*motion;
+    model.pelvis.rotation.z=-lateral*.035*motion+stagger;
     const equipped = player.hasPaintball;
     model.marker.visible = equipped;
     model.chest.rotation.set((equipped ? .08 : 0)+(.055+.072*run)*motion*longitudinal,
       (equipped ? -.55 : 0)-stride*.06*motion*longitudinal,
-      (swing*.025-lateral*.11)*motion);
+      (swing*.025-lateral*.11)*motion+stagger*.55);
     model.chest.rotation.x+=compression*.17-airborne*.11;
     model.head.rotation.set(-(.048+.064*run)*motion,stride*.067*motion+idle*.022,-swing*.017*motion);
     if (equipped) {

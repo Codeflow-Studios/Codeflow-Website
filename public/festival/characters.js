@@ -23,9 +23,14 @@ const outfits = [
   ['#a3a56a', '#6d7b5c', '#d5d29b', '#3d4155', 'cap', '#656081', 0],
   ['#66c6bb', '#438b90', '#a5edde', '#34374c', 'mic', '#555076', 2],
   ['#dc8277', '#96596a', '#edbaa2', '#353d58', 'guitar', '#573e45', 3],
+  ['#ac5b9c', '#633762', '#e997cf', '#292839', 'mic', '#413349', 2],
+  ['#a68046', '#645236', '#f4c578', '#393747', 'guitar', '#553b3d', 1],
+  ['#675ab4', '#463b77', '#b8a2f5', '#352c3f', 'mic', '#342c58', 0],
+  ['#4e8d83', '#325b62', '#a7ddec', '#333246', 'guitar', '#443455', 3],
   ['#2d303c', '#232330', '#525563', '#323440', 'matar', '#252733', 3],
 ];
 const artistRows = { gauthier: 0, matar: outfits.length - 1 };
+export const backstageOutfits = [9, 10, 11, 12, 13, 14];
 
 const palette = new Map();
 const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
@@ -300,6 +305,23 @@ export function createFlatWalkerSprites(walkers) {
 
 export function addAreaCharacters(THREE, group, actors, reduceMotion) {
   return createCrowd(THREE, group, actors, outfits, skinTones, reduceMotion);
+}
+
+export function walkGuests(guests, routes, dt) {
+  for (const [index, actor] of guests.entries()) {
+    const route = routes[index], [x, z] = route[actor.stop];
+    const dx = x - actor.x, dz = z - actor.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < .1) {
+      actor.stop = (actor.stop + 1) % route.length;
+      continue;
+    }
+    const stride = Math.min(distance, dt * actor.pace);
+    actor.x += dx * stride / distance;
+    actor.z += dz * stride / distance;
+    const turn = Math.atan2(dx, dz) - actor.heading;
+    actor.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-9 * dt));
+  }
 }
 
 export function addCharacters(THREE, scene, reduceMotion, walkers, bartenders) {

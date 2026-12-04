@@ -64,6 +64,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--lime); outline-
 #world, #world canvas, .vignette, #world-signs { position: absolute; inset: 0; width: 100%; height: 100%; }
 #world { outline: none; touch-action: none; }
 #world canvas { image-rendering: auto; }
+#world.drunk-view canvas { filter: blur(clamp(3px, .42vw, 6px)) saturate(.82); }
+.drunk-status {
+  position: absolute; z-index: 1; left: 50%; top: calc(var(--top) + 52px); transform: translateX(-50%);
+  border: 2px solid var(--lime); background: var(--ink); color: var(--paper); padding: 5px 9px;
+  white-space: nowrap; pointer-events: none; font: 700 17px/1.1 var(--pixel);
+}
+.drunk-status span { color: var(--lime); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  #world.drunk-view canvas { filter: blur(2px); }
+}
 #minimap { image-rendering: pixelated; }
 .vignette { pointer-events: none; background: linear-gradient(to top, #02010566, transparent 18%); }
 
@@ -179,27 +189,37 @@ kbd { min-width: 18px; padding: 2px 4px; border: 1px solid #9c9aa4; border-botto
 .nearby { display: flex; align-items: center; gap: 14px; padding: 7px 7px 7px 11px; border: 2px solid var(--accent); box-shadow: var(--frame); background: var(--surface); pointer-events: auto; }
 .nearby-copy { display: grid; gap: 2px; min-width: 0; }
 .stand-scores {
-  width: min(100%, 300px);
-  padding: 8px 11px;
-  background: var(--surface);
-  border: 2px solid var(--accent);
-  box-shadow: var(--frame);
-  color: var(--paper);
-  font: 600 15px/1.18 var(--pixel);
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  width: min(calc(100% - 32px), 440px);
+  padding: 15px 19px;
+  border: 3px solid var(--accent);
+  box-shadow: 6px 6px #080711, 0 0 26px #050409a6;
+  background: #171525;
+  color: #fff8e6;
+  font: 650 clamp(16px, 2.8vw, 21px)/1.2 Inter, system-ui, sans-serif;
+  pointer-events: none;
 }
-.stand-scores header, .stand-own-score { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.stand-scores h2 { margin: 0; color: var(--accent); font: 700 20px/1.1 var(--pixel); }
-#stand-score-unit { color: var(--muted); font-size: .86em; text-align: right; }
-.stand-scores p { margin: 6px 0; color: var(--muted); }
-.stand-scores ol { list-style: none; padding: 0; margin: 4px 0; counter-reset: stand-ranking; }
-.stand-scores li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto; gap: 6px; padding: 1px 0; counter-increment: stand-ranking; }
-.stand-scores li::before { content: counter(stand-ranking) "."; color: var(--muted); }
+.stand-score-label, .stand-own-score { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.stand-scores h2 { margin: 0 0 7px; color: var(--accent); font: 700 clamp(25px, 4vw, 35px)/1.05 var(--pixel); }
+#stand-score-unit { color: #d3cee4; font-size: .75em; text-align: right; }
+.stand-scores p { margin: 9px 0; color: #e4dff0; }
+.stand-scores ol { list-style: none; padding: 0; margin: 6px 0 9px; counter-reset: stand-ranking; }
+.stand-scores li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto; gap: 7px; padding: 4px 6px; counter-increment: stand-ranking; }
+.stand-scores li:nth-child(odd) { background: #252239; }
+.stand-scores li::before { content: counter(stand-ranking) "."; color: #bcb7d3; }
 .stand-scores li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.stand-own-score { border-top: 1px solid var(--line); padding-top: 4px; }
+.stand-scores li strong, .stand-own-score strong { font-variant-numeric: tabular-nums; }
+.stand-own-score { border-top: 2px solid var(--accent); padding-top: 8px; }
 .stand-own-score strong { color: var(--accent); text-align: right; }
 @media (max-height: 430px) {
-  .stand-scores { padding: 5px 8px; font-size: 13px; }
-  .stand-scores h2 { font-size: 17px; }
+  .stand-scores { top: 44%; padding: 7px 12px; font-size: 15px; }
+  .stand-scores h2 { margin-bottom: 4px; font-size: 24px; }
+  .stand-scores li { padding-block: 1px; }
+  .stand-own-score { padding-top: 4px; }
 }
 .eyebrow { font: 600 13px/1.05 var(--pixel); color: var(--accent); }
 #nearby-title { font: 700 24px/1 var(--pixel); }

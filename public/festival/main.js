@@ -1,4 +1,5 @@
-import { atWheelEntrance, barCounterAt, barServingTime, entrance, hiddenAreaAt, movePlayer, playerFloorHeight, stagePad, venues, visibleInArea, wheelExit } from './layout.js';
+import { atWheelEntrance, barCounterAt, barServingTime, drinkReady, drunkennessDuration,
+  entrance, hiddenAreaAt, movePlayer, playerFloorHeight, stagePad, venues, visibleInArea, wheelExit } from './layout.js';
 import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
@@ -46,12 +47,19 @@ const nearbyCard = $('nearby');
 const showStandScores = createStandScores($('stand-scores'), window.SkumicScores.standScores);
 const barCard = $('bar-counter');
 const barButton = $('order-drink');
+const barName = $('bar-name');
 const barStatus = $('bar-status');
+const drunkStatus = $('drunk-status');
+const drunkSeconds = $('drunk-seconds');
 const shopCard = $('shop-card');
 const shopLink = $('shop-link');
 const shopName = $('shop-name');
 const shopAction = $('shop-action');
 const barService = { side: null, started: -Infinity };
+const barNames = { backstage: 'Backstagebar', vip: 'VIP-bar' };
+let drinkAt = Infinity;
+let drunkSince = 0;
+let drunkUntil = 0;
 const artistDialog = $('artist-dialog');
 const artistNames = { gauthier: 'Gauthier', matar: 'Matar' };
 const artistKey = 'skumic.festival.artist';
@@ -59,6 +67,7 @@ let preferredArtist = null;
 try { preferredArtist = localStorage.getItem(artistKey); } catch { /* Private storage can be unavailable. */ }
 const player = { ...entrance, barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
   hasPaintball: false, markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0,
+  drunk: 0, drunkPhase: 0,
   artist: Object.hasOwn(artistNames, preferredArtist) ? preferredArtist : null };
 const visited = new Set();
 const held = new Set();
@@ -311,10 +320,32 @@ function orderDrink() {
   if (!side) return false;
   const now = performance.now() / 1000;
   if (now - barService.started < barServingTime) return false;
+  updateDrunkenness(now);
   barService.side = side;
   barService.started = now;
+  drinkAt = now + barServingTime;
   barButton.disabled = true;
   return true;
+}
+
+function updateDrunkenness(now) {
+  if (now >= drinkAt) {
+    if (drinkAt >= drunkUntil) drunkSince = drinkAt;
+    drunkUntil = drinkAt + drunkennessDuration;
+    drinkAt = Infinity;
+  }
+  const remaining = Math.max(0, drunkUntil - now);
+  const drunk = remaining > 0;
+  player.drunkPhase = drunk ? now - drunkSince : 0;
+  player.drunk = drunk ? Math.min(1, player.drunkPhase / .35, remaining / .65) : 0;
+  if (drunkStatus.hidden === drunk) {
+    drunkStatus.hidden = !drunk;
+    worldElement.classList.toggle('drunk-view', drunk);
+  }
+  if (drunk) {
+    const seconds = String(Math.ceil(remaining));
+    if (drunkSeconds.textContent !== seconds) drunkSeconds.textContent = seconds;
+  }
 }
 
 function canPickUpPaintball() {
@@ -541,9 +572,12 @@ function walk(elapsed) {
   player.strafe = 0;
   player.forward = 0;
   if (!moving || !elapsed) return;
-  const x = side * Math.cos(yaw) + forward * Math.sin(yaw);
-  const z = forward * Math.cos(yaw) - side * Math.sin(yaw);
-  const speed = (held.has('shift') || sprinting ? runningSpeed : walkingSpeed) / Math.max(length, 1);
+  const wobble = player.drunk * Math.sin(player.drunkPhase * 5.2);
+  const steeringYaw = yaw + wobble * (reduceMotion ? .15 : .31);
+  const x = side * Math.cos(steeringYaw) + forward * Math.sin(steeringYaw);
+  const z = forward * Math.cos(steeringYaw) - side * Math.sin(steeringYaw);
+  const pace = held.has('shift') || sprinting ? runningSpeed : walkingSpeed;
+  const speed = pace * (1 - .24 * player.drunk + .08 * wobble) / Math.max(length, 1);
   const previousX = player.x;
   const previousZ = player.z;
   const newX = player.x + x * speed * elapsed;
@@ -584,8 +618,10 @@ function updateNearby(now) {
   const sinceOrder = now - barService.started;
   barButton.disabled = sinceOrder < barServingTime;
   if (barSide) {
+    const name = barNames[barSide] ?? 'Drankbar';
+    if (barName.textContent !== name) barName.textContent = name;
     const status = sinceOrder < barServingTime ? 'In de maak…' :
-      barService.side === barSide && sinceOrder < barServingTime + 2 ? 'Je drankje is klaar.' : '';
+      drinkReady(barService, barSide, now) ? 'Je drankje is klaar.' : '';
     if (barStatus.textContent !== status) barStatus.textContent = status;
   }
   $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide) || Boolean(shop);
@@ -679,6 +715,7 @@ async function start() {
   function animate(now) {
     const elapsed = lastFrame ? Math.min((now - lastFrame) / 1000, .25) : 0;
     lastFrame = now;
+    updateDrunkenness(now / 1000);
     if (ejection.open && now >= ejectionUntil) returnToEntrance();
     if (ejection.open) {
       requestAnimationFrame(animate);

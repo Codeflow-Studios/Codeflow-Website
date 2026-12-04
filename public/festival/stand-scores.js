@@ -1,6 +1,7 @@
 export function createStandScores(panel, getScores) {
   const rows = panel.querySelector('ol');
   const status = panel.querySelector('[role="status"]');
+  const game = panel.querySelector('#stand-score-game');
   const unit = panel.querySelector('#stand-score-unit');
   const own = panel.querySelector('#stand-own-score');
   const formatScore = new Intl.NumberFormat('nl-BE');
@@ -15,6 +16,7 @@ export function createStandScores(panel, getScores) {
     if (!venue) return;
 
     panel.style.setProperty('--accent', venue.color);
+    game.textContent = venue.title;
     panel.setAttribute('aria-busy', 'true');
     status.hidden = false;
     status.textContent = 'Scores laden…';

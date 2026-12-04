@@ -1,6 +1,6 @@
-import { backstageSolids, inBackstage, onBackstageGround } from './backstage-layout.js';
+import { backstageBar, backstageSolids, inBackstage, onBackstageGround } from './backstage-layout.js';
 import { inParking, onParkingGround, parkingSolids } from './parking-layout.js';
-import { inVip, onVipGround, vipFloorHeight, vipRailCollision } from './vip-layout.js';
+import { inVip, onVipGround, vipBar, vipFloorHeight, vipRailCollision } from './vip-layout.js';
 import { barberFloorAt, barberGate, barberStairs, reachesBarberStairs } from './barber-layout.js';
 import { campingSolids, inCamping, onCampingGround } from './camping-layout.js';
 import { merchCanopy, merchFixtures, merchStand } from './merch-layout.js';
@@ -64,6 +64,7 @@ export const sideStands = [
 
 export const festivalBar = { x: 13.2, z: 18.05, width: 10.8, depth: 5.5 };
 export const barServingTime = 2.15;
+export const drunkennessDuration = 10;
 export const barSides = [
   { direction: 'north', heading: Math.PI, normalX: 0, normalZ: -1, offset: -1.95 },
   { direction: 'east', heading: Math.PI / 2, normalX: 1, normalZ: 0, offset: 0 },
@@ -72,6 +73,12 @@ export const barSides = [
 ];
 
 export function barCounterAt(x, z) {
+  const atEastCounter = bar => {
+    const gap = x - bar.x - bar.width / 2;
+    return gap >= 0 && gap <= 2.45 && Math.abs(z - bar.z) <= bar.depth / 2;
+  };
+  if (inBackstage(x, z) && atEastCounter(backstageBar)) return 'backstage';
+  if (inVip(x, z) && atEastCounter(vipBar)) return 'vip';
   const dx = x - festivalBar.x, dz = z - festivalBar.z;
   for (const side of barSides) {
     const normal = dx * side.normalX + dz * side.normalZ;
@@ -81,6 +88,11 @@ export function barCounterAt(x, z) {
     if (normal >= depth && normal <= depth + 2.3 && Math.abs(along) <= width) return side.direction;
   }
   return null;
+}
+
+export function drinkReady(service, side, time) {
+  const elapsed = time - service.started;
+  return service.side === side && elapsed >= barServingTime && elapsed < barServingTime + 2;
 }
 
 export const benches = [

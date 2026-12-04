@@ -239,6 +239,7 @@ export function createCameraRig(THREE, container, reduceMotion) {
       if (steering && !touchLooking && manualLookTime === 0) followYaw = player.heading + Math.PI;
       if (followYaw !== null) aimBehindPlayer(dt);
       placeCamera(player, dt, snap);
+      if (!reduceMotion && player.drunk) camera.rotateZ(Math.sin(player.drunkPhase * 4.8) * .039 * player.drunk);
     },
   };
 }

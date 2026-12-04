@@ -42,6 +42,11 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
     part(chest, cylinder, hem, 0, .008, 0, .133, .024, .092);
     part(chest, cylinder, trim, 0, .283, 0, .072, .018, .060);
     if (index % 3 === 0) part(chest, box, trim, 0, .19, .095, .125, .035, .009);
+    if (actor.musician) {
+      const lapel = part(chest, box, trim, -.05, .201, .102, .021, .133, .013);
+      lapel.rotation.z = -.25;
+      part(chest, box, '#f4d293', .073, .237, .099, .040, .028, .009);
+    }
     const head = joint(chest, 0, .305, .004);
     part(head, cylinder, skin, 0, .008, 0, .039, .07, .038);
     part(head, round, skin, 0, .085, 0, .081, .106, .075);
@@ -215,6 +220,12 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
           knees[k].rotation.set(0, 0, 0);
           shoulders[k].rotation.set(-sign * gait - reaction * .38, 0, sign * (.15 + reaction * 1.3));
           elbows[k].rotation.set(-.33 - reaction * .67, 0, 0);
+        }
+        if (actor.musician && hat === 'guitar') {
+          shoulders[0].rotation.set(-.43, 0, -.40);
+          shoulders[1].rotation.set(-.51, 0, .34);
+          elbows[0].rotation.x = -.72;
+          elbows[1].rotation.x = -.83;
         }
         const fall = actor.downed ? Math.min(1, actor.fall * 3) : (actor.fall || 0);
         const weight = reduceMotion ? Number(actor.downed) : THREE.MathUtils.smootherstep(fall, 0, 1);
