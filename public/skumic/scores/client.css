@@ -9,6 +9,7 @@
 .sk-score-dialog h2 { margin: 0 0 6px; color: #d9f281; font: 700 clamp(26px, 7vw, 38px)/1.05 'Pixelify Sans', system-ui, sans-serif; }
 .sk-score-dialog p { margin: 8px 0 14px; }
 .sk-score-dialog label { display: block; margin: 0 0 5px; font-weight: 700; }
+.sk-score-dialog input + label { margin-top: 12px; }
 .sk-score-dialog input {
   display: block; width: 100%; min-height: 46px; padding: 8px 11px;
   border: 1px solid #89809c; color: inherit; background: #272039; font: inherit;

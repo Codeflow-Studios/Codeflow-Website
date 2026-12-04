@@ -40,11 +40,17 @@ test('arcade scores stay private and persist across server restarts', async t =>
   const { token, alias } = registered.data;
   assert.equal(registered.status, 201);
   assert.equal(registered.cors, origin);
+  assert.equal(registered.data.named, false);
   assert.equal(Object.hasOwn(registered.data, 'email'), false);
   const same = (await api('register', {email:'score-one@example.test'})).data;
   assert.equal(same.alias, alias);
   assert.notEqual(same.token, token);
-  const another = (await api('register', {email:'score-two@example.test'})).data;
+  for (const name of ['', 'a', 'é'.repeat(33), 'another@example.test', '<b>Speler</b>']) {
+    assert.equal((await api('register', {email:'score-two@example.test', name})).status, 422);
+  }
+  const another = (await api('register', {email:'score-two@example.test', name:' José  DJ_8 '})).data;
+  assert.equal(another.alias, 'José DJ_8');
+  assert.equal(another.named, true);
   assert.equal((await api('run', {game:'crowd'})).status, 401);
   async function run(game, token, score) {
     const ticket = await api('run', {game}, token);
@@ -66,11 +72,19 @@ test('arcade scores stay private and persist across server restarts', async t =>
   assert.equal((await api('finish', {run:won.ticket,score:0}, token)).status, 409);
   assert.equal((await api('finish', {run:won.ticket,score:1}, another.token)).status, 404);
   assert.equal((await run('fighters', token, 1)).best, 2);
+  const named = await api('register', {email:'score-one@example.test', name:'  Meester  Beat  '});
+  assert.equal(named.data.alias, 'Meester Beat');
+  assert.equal(named.data.named, true);
+  assert.equal((await api('register', {email:'score-one@example.test', name:'Other'})).data.alias, 'Meester Beat');
+  const renewed = await api('session', {}, token);
+  assert.equal(renewed.data.alias, 'Meester Beat');
+  assert.equal(renewed.data.named, true);
   await stop();
   await startServer();
   for(const [game, score] of [['crowd',160],['fighters',2],['dixie',270],['rave',380]]) {
     const persisted = await api('leaderboard?game=' + game);
-    assert.deepEqual(persisted.data.leaders[0], {alias, score});
+    assert.deepEqual(persisted.data.leaders[0], {alias:'Meester Beat', score});
+    if (game === 'crowd') assert.deepEqual(persisted.data.leaders[1], {alias:'José DJ_8',score:160});
     assert.ok(!JSON.stringify(persisted).includes('@'));
   }
   const longCrowdRun = await api('run', {game:'crowd'}, token);

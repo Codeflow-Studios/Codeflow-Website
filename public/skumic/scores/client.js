@@ -1,5 +1,5 @@
 (() => {
-  const rankingPath = '/skumic/scores/';
+  const rankingPath = '/skumic/scores/?v=hall-of-fame-1';
   const net = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
     ? location.origin : 'https://codeflow-studios-production.up.railway.app';
   const endpoint = net + '/api/skumic-scores';
@@ -47,7 +47,7 @@
       anchor.href = 'https://codeflowstudios.be' + rankingPath;
       anchor.target = '_blank';
       anchor.rel = 'noopener';
-      anchor.textContent = 'Ranglijst';
+      anchor.textContent = 'Skumic Hall of Fame';
       toast.append(' ', anchor);
     }
     toast.hidden = false;
@@ -70,7 +70,7 @@
     }
     return result;
   }
-  function askEmail() {
+  function askPlayer() {
     return new Promise(resolve => {
       const returnTo = document.activeElement;
       const dialog = document.createElement('dialog');
@@ -81,13 +81,16 @@
         '<p>Voor topspelers zijn er prijzen te winnen.</p>' +
         '<label for="sk-score-email">E-mailadres</label>' +
         '<input id="sk-score-email" type="email" name="email" placeholder="jij@voorbeeld.be" autocomplete="email" maxlength="254" required>' +
-        '<p class="sk-score-purpose">We koppelen je highscores aan dit adres en gebruiken het om winnaars te contacteren. Op de ranglijst staat alleen je spelersnaam.</p>' +
+        '<label for="sk-score-name">Spelersnaam</label>' +
+        '<input id="sk-score-name" type="text" name="playerName" placeholder="Je bijnaam" autocomplete="nickname" minlength="2" maxlength="32" required aria-describedby="sk-score-purpose">' +
+        '<p class="sk-score-purpose" id="sk-score-purpose">Je naam verschijnt bij je score in de Skumic Hall of Fame. Je e-mailadres blijft privé. We gebruiken het om je scores te koppelen en winnaars te contacteren.</p>' +
         '<p class="sk-score-error" role="alert" hidden></p>' +
         '<div class="sk-score-actions"><button type="button" class="sk-score-back">Terug</button><button type="submit">Verder spelen</button></div>' +
-        '<a href="https://codeflowstudios.be/skumic/scores/" target="_blank" rel="noopener">Bekijk de ranglijsten</a>' +
+        '<a href="https://codeflowstudios.be' + rankingPath + '" target="_blank" rel="noopener">Bekijk de Skumic Hall of Fame</a>' +
         '</form>';
       const form = dialog.querySelector('form');
       const email = form.elements.email;
+      const name = form.elements.playerName;
       const button = dialog.querySelector('[type=submit]');
       const warning = dialog.querySelector('.sk-score-error');
       let confirmed = null;
@@ -103,7 +106,7 @@
         button.disabled = true;
         warning.hidden = true;
         try {
-          const session = await request('register', { email: email.value });
+          const session = await request('register', { email: email.value, name: name.value });
           if (!dialog.open) return;
           publishSession(session);
           confirmed = session;
@@ -143,8 +146,8 @@
     if (!login) {
       login = (async () => {
         const festivalFrame = new URL(location.href).searchParams.has('skumicSession');
-        const issued = festivalFrame && await frameSession();
-        return issued || current() || await askEmail();
+        const session = (festivalFrame && await frameSession()) || current();
+        return session?.named ? session : await askPlayer();
       })();
     }
     try { return await login; } finally { login = null; }

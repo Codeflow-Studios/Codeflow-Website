@@ -49,6 +49,7 @@ function createStore(dir, now) {
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;');
   db.exec(
     'CREATE TABLE IF NOT EXISTS players (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, alias TEXT NOT NULL UNIQUE, joined INTEGER NOT NULL);' +
+    'CREATE TABLE IF NOT EXISTS player_names (player INTEGER PRIMARY KEY REFERENCES players(id), name TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS arcade_sessions (token TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id), expires INTEGER NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS arcade_runs (id TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id), game TEXT NOT NULL, started INTEGER NOT NULL, score INTEGER, finished INTEGER);' +
     'CREATE TABLE IF NOT EXISTS highscores (game TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id), score INTEGER NOT NULL, achieved INTEGER NOT NULL, PRIMARY KEY (game,player));' +
@@ -63,9 +64,13 @@ function createStore(dir, now) {
     catch (error) { db.exec('ROLLBACK'); throw error; }
   }
   const newPlayer = sql('INSERT INTO players(email,alias,joined) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING');
+  const setName = sql('INSERT INTO player_names(player,name) VALUES(?,?) ON CONFLICT(player) DO NOTHING');
   const lookupPlayer = sql('SELECT id,alias FROM players WHERE email=?');
+  const publicAlias = 'COALESCE(player_names.name,players.alias) AS alias';
   const storeSession = sql('INSERT INTO arcade_sessions(token,player,expires) VALUES(?,?,?)');
-  const getSession = sql('SELECT players.id,players.alias,expires FROM arcade_sessions JOIN players ON players.id=arcade_sessions.player WHERE token=? AND expires>?');
+  const getSession = sql(`SELECT players.id,${publicAlias},player_names.name,expires FROM arcade_sessions
+    JOIN players ON players.id=arcade_sessions.player LEFT JOIN player_names ON player_names.player=players.id
+    WHERE token=? AND expires>?`);
   const removeExpiredSessions = sql('DELETE FROM arcade_sessions WHERE expires<=?');
   const deleteExpiredRuns = sql('DELETE FROM arcade_runs WHERE finished IS NULL AND started<?');
   const activeCount = sql('SELECT count(*) AS count FROM arcade_runs WHERE player=? AND started>=?');
@@ -76,10 +81,12 @@ function createStore(dir, now) {
   const addWin = sql('INSERT INTO highscores VALUES (?,?,1,?) ON CONFLICT(game,player) DO UPDATE SET score=highscores.score+1, achieved=excluded.achieved');
   const personal = sql('SELECT score,achieved FROM highscores WHERE game=? AND player=?');
   const rank = sql('SELECT count(*)+1 AS position FROM highscores WHERE game=? AND (score>? OR (score=? AND (achieved<? OR (achieved=? AND player<?))))');
-  const top = sql('SELECT players.alias,highscores.score FROM highscores JOIN players ON players.id=highscores.player WHERE game=? ORDER BY score DESC,achieved,player LIMIT 25');
-  const privateTop = sql('SELECT players.alias,players.email,highscores.score,highscores.achieved FROM highscores JOIN players ON players.id=highscores.player WHERE game=? ORDER BY score DESC,achieved,player LIMIT 100');
+  const lookupName = sql('SELECT name FROM player_names WHERE player=?');
+  const rankings = 'FROM highscores JOIN players ON players.id=highscores.player LEFT JOIN player_names ON player_names.player=players.id WHERE game=? ORDER BY score DESC,achieved,highscores.player';
+  const top = sql(`SELECT ${publicAlias},highscores.score ${rankings} LIMIT 25`);
+  const privateTop = sql(`SELECT ${publicAlias},players.email,highscores.score,highscores.achieved ${rankings} LIMIT 100`);
   let nextCleanup = 0;
-  function register(email) {
+  function register(email, name) {
     return transact(() => {
       const time = now();
       if (time >= nextCleanup) {
@@ -89,10 +96,12 @@ function createStore(dir, now) {
       }
       newPlayer.run(email, 'Speler ' + code(4).toUpperCase(), time);
       const row = lookupPlayer.get(email);
+      if (name) setName.run(row.id, name);
+      const savedName = lookupName.get(row.id)?.name;
       const token = code(32);
       const expires = time + 30 * day;
       storeSession.run(sha(token), row.id, expires);
-      return { token, alias: row.alias, expires };
+      return { token, alias: savedName ?? row.alias, named: Boolean(savedName), expires };
     });
   }
   function start(player, game) {
@@ -195,16 +204,21 @@ export function createArcadeScores({ env, now }) {
         if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(email) || /[\x00-\x1f\x7f]/.test(email)) {
           fail(422, 'Vul een geldig e-mailadres in.');
         }
+        const name = typeof data.name === 'string' ? data.name.normalize('NFC').trim().replace(/ +/g, ' ') : '';
+        if (data.name !== undefined && (name.length < 2 || name.length > 32 ||
+            !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'’\-]*$/u.test(name))) {
+          fail(422, 'Kies een spelersnaam van 2 tot 32 tekens met letters, cijfers, spaties of . _ - ’.');
+        }
         limit('register', 100);
         const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '').slice(0, 64);
         limit('register:' + ip, 12);
-        send(req, res, 201, db().register(email)); return;
+        send(req, res, 201, db().register(email, name)); return;
       }
       const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || '')?.[1];
       const player = token && db().session(token);
       if (!player) fail(401, 'Je speelsessie is verlopen. Vul je e-mailadres opnieuw in.');
       limit('player:' + player.id, 75);
-      if (action === '/session') { send(req, res, 200, { alias: player.alias, expires: player.expires }); return; }
+      if (action === '/session') { send(req, res, 200, { alias: player.alias, named: Boolean(player.name), expires: player.expires }); return; }
       if (action === '/run' && validGame(data.game)) { send(req, res, 201, db().start(player, data.game)); return; }
       if (action === '/finish' && typeof data.run === 'string' && /^[a-f0-9]{36}$/.test(data.run) &&
           Number.isSafeInteger(data.score) && data.score >= 0 && data.score <= 1_000_000_000) {
