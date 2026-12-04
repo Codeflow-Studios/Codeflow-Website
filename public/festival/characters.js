@@ -23,14 +23,16 @@ const outfits = [
   ['#a3a56a', '#6d7b5c', '#d5d29b', '#3d4155', 'cap', '#656081', 0],
   ['#66c6bb', '#438b90', '#a5edde', '#34374c', 'mic', '#555076', 2],
   ['#dc8277', '#96596a', '#edbaa2', '#353d58', 'guitar', '#573e45', 3],
-  ['#ac5b9c', '#633762', '#e997cf', '#292839', 'mic', '#413349', 2],
-  ['#a68046', '#645236', '#f4c578', '#393747', 'guitar', '#553b3d', 1],
-  ['#675ab4', '#463b77', '#b8a2f5', '#352c3f', 'mic', '#342c58', 0],
-  ['#4e8d83', '#325b62', '#a7ddec', '#333246', 'guitar', '#443455', 3],
+  ['#692843', '#2d1932', '#efa865', '#252333', 'mic', '#412939', 2],
+  ['#242730', '#1b1b29', '#cc7997', '#343345', 'guitar', '#4b3546', 3],
+  ['#a8b7d2', '#3b3a56', '#f5e5f5', '#525475', 'mic', '#8d5d90', 1],
+  ['#266e69', '#242e42', '#e69aa6', '#303549', 'guitar', '#473649', 1],
+  ['#4e3267', '#2d203d', '#efc07d', '#29263e', 'mic', '#252740', 0],
+  ['#6b466d', '#2a2036', '#a8f3dc', '#2d2c49', 'curls', '#433054', 3],
   ['#2d303c', '#232330', '#525563', '#323440', 'matar', '#252733', 3],
 ];
 const artistRows = { gauthier: 0, matar: outfits.length - 1 };
-export const backstageOutfits = [9, 10, 11, 12, 13, 14];
+export const backstageOutfits = [11, 12, 13, 14, 15, 16];
 
 const palette = new Map();
 const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
@@ -307,15 +309,21 @@ export function addAreaCharacters(THREE, group, actors, reduceMotion) {
   return createCrowd(THREE, group, actors, outfits, skinTones, reduceMotion);
 }
 
-export function walkGuests(guests, routes, dt) {
+export function walkGuests(guests, routes, dt, onArrival) {
   for (const [index, actor] of guests.entries()) {
+    if (actor.wait > 0) {
+      actor.wait -= dt;
+      continue;
+    }
     const route = routes[index], [x, z] = route[actor.stop];
     const dx = x - actor.x, dz = z - actor.z;
     const distance = Math.hypot(dx, dz);
     if (distance < .1) {
+      onArrival?.(actor, actor.stop);
       actor.stop = (actor.stop + 1) % route.length;
       continue;
     }
+    actor.walking = true;
     const stride = Math.min(distance, dt * actor.pace);
     actor.x += dx * stride / distance;
     actor.z += dz * stride / distance;

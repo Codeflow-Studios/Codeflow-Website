@@ -28,6 +28,33 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
     return piece;
   }
 
+  function stageJacket(chest, style, hem, trim) {
+    part(chest, box, hem, 0, .159, .100, .092, .195, .012);
+    const tailored = style === 'velvet' || style === 'brocade';
+    for (const side of [-1, 1]) {
+      const lapel = part(chest, box, trim, side * .051, .217, .107, tailored ? .030 : .015, .104, .013);
+      lapel.rotation.z = side * -.38;
+    }
+    if (tailored) {
+      part(chest, box, trim, .076, .192, .105, .055, .019, .011);
+      for (let i = 0; i < 3; i++) part(chest, round, trim, .019, .129 - i * .039, .107, .008, .008, .005);
+    } else {
+      part(chest, box, trim, 0, .134, .111, .012, .21, .009);
+    }
+    if (style === 'silver' || style === 'brocade') {
+      for (const side of [-1, 1]) for (let row = 0; row < 3; row++) for (let col = 0; col < 2; col++) {
+        const sequin = part(chest, box, trim, side * (.074 + col * .034), .223 - row * .047, .092 - col * .017,
+          .016, .014, .012);
+        sequin.rotation.z = Math.PI / 4;
+      }
+    }
+    if (style === 'bomber' || style === 'dj') {
+      const badge = part(chest, box, trim, .081, .173, .1, .055, .057, .013);
+      badge.rotation.z = .12;
+      part(chest, box, trim, 0, .18, -.104, .125, .073, .014).rotation.z = -.24;
+    }
+  }
+
   for (const [index, actor] of actors.entries()) {
     const [coat, hem, trim, denim, hat, hair, skinID] = outfits[actor.outfit];
     const skin = skinTones[skinID][1], dark = '#33333f', sole = '#bbbab2';
@@ -41,12 +68,9 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
     part(chest, shirt, coat, 0, .142, 0, .15, .32, .099);
     part(chest, cylinder, hem, 0, .008, 0, .133, .024, .092);
     part(chest, cylinder, trim, 0, .283, 0, .072, .018, .060);
-    if (index % 3 === 0) part(chest, box, trim, 0, .19, .095, .125, .035, .009);
-    if (actor.musician) {
-      const lapel = part(chest, box, trim, -.05, .201, .102, .021, .133, .013);
-      lapel.rotation.z = -.25;
-      part(chest, box, '#f4d293', .073, .237, .099, .040, .028, .009);
-    }
+    const stageStyle = actor.musician;
+    if (stageStyle) stageJacket(chest, stageStyle, hem, trim);
+    else if (index % 3 === 0) part(chest, box, trim, 0, .19, .095, .125, .035, .009);
     const head = joint(chest, 0, .305, .004);
     part(head, cylinder, skin, 0, .008, 0, .039, .07, .038);
     part(head, round, skin, 0, .085, 0, .081, .106, .075);
@@ -65,6 +89,13 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
       part(head, round, hair, 0, .196, -.018, .026, .023, .024);
     } else {
       part(head, cylinder, hair, 0, .138, hat === 'bucket' ? 0 : .053, .096, .013, .09);
+    }
+    if (stageStyle === 'leather' || stageStyle === 'dj') {
+      part(head, box, trim, 0, .110, .081, .138, .031, .019);
+      for (const side of [-1, 1]) {
+        part(head, box, '#251e37', side * .037, .106, .093, .057, .026, .016);
+        if (stageStyle === 'dj') part(head, round, trim, side * .085, .092, -.003, .026, .046, .044);
+      }
     }
     const shoulders = [], elbows = [], hips = [], knees = [];
     const paint = [];
@@ -96,6 +127,12 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
       elbows.push(elbow);
       part(shoulder, round, coat, 0, -.012, 0, .063, .06, .06);
       part(shoulder, sleeve, coat, 0, -.072, 0, .061, .14, .056);
+      if (stageStyle) {
+        part(shoulder, round, stageStyle === 'leather' ? hem : trim, side * .020, .010, 0, .062, .034, .065);
+        part(elbow, sleeve, stageStyle === 'silver' ? coat : hem, 0, -.046, 0, .044, .111, .044);
+        part(knee, sleeve, hem, 0, -.127, 0, .065, .145, .066);
+        part(knee, cylinder, trim, 0, -.063, 0, .061, .014, .062);
+      }
       part(elbow, sleeve, skin, 0, -.055, 0, .04, .145, .04);
       part(elbow, cylinder, actor.route ? '#b4ff95' : trim, 0, -.10, 0, .042, .025, .042);
       part(elbow, round, skin, 0, -.142, .004, .043, .052, .041);
@@ -105,6 +142,13 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
         part(mic, cylinder, dark, 0, -.018, 0, .019, .10, .019);
         part(mic, round, '#c8d4d5', 0, -.078, 0, .029, .03, .029);
       }
+    }
+    let guestCup;
+    if (actor.barStop >= 0) {
+      guestCup = joint(elbows[0], 0, -.142, .045);
+      guestCup.rotation.x = 1.15;
+      part(guestCup, cylinder, '#d89951', 0, -.014, 0, .041, .096, .041);
+      part(guestCup, cylinder, '#ffe4ba', 0, .036, 0, .042, .014, .042);
     }
     if (actor.barSide) {
       const cup = joint(elbows[0], 0, -.148, .034);
@@ -126,7 +170,7 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
     }
     const bones = [[hips[0], knees[0]], [hips[1], knees[1]],
       [shoulders[0], elbows[0]], [shoulders[1], elbows[1]]];
-    pose.push({ root, body, chest, head, shoulders, elbows, hips, knees, bones, actor, hat, index, paint });
+    pose.push({ root, body, chest, head, shoulders, elbows, hips, knees, bones, actor, hat, index, paint, guestCup });
   }
   const color = new THREE.Color();
   for (const [geometry, batch] of batches) {
@@ -175,7 +219,7 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
     if (frame === lastFrame) return;
     lastFrame = frame;
     for (const rig of pose) {
-      const { root, body, chest, head, shoulders, elbows, hips, knees, actor, hat, index, paint } = rig;
+      const { root, body, chest, head, shoulders, elbows, hips, knees, actor, hat, index, paint, guestCup } = rig;
       const beat = (reduceMotion ? 0 : frame / 24) * (3.5 + index % 4 * .17) + actor.phase;
       const sway = Math.sin(beat), step = Math.cos(beat * .5);
       body.position.y = .48 + .015 * (1 + sway);
@@ -226,6 +270,15 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
           shoulders[1].rotation.set(-.51, 0, .34);
           elbows[0].rotation.x = -.72;
           elbows[1].rotation.x = -.83;
+        }
+        if (guestCup) {
+          const sipping = actor.wait > 0 && actor.wait <= actor.sipTime;
+          guestCup.scale.setScalar(Number(sipping));
+          if (sipping) {
+            const lift = reduceMotion ? .6 : Math.sin(Math.PI * actor.wait / actor.sipTime);
+            shoulders[0].rotation.set(-.35 - lift * .86, 0, -.22);
+            elbows[0].rotation.x = -.52 - lift * .92;
+          }
         }
         const fall = actor.downed ? Math.min(1, actor.fall * 3) : (actor.fall || 0);
         const weight = reduceMotion ? Number(actor.downed) : THREE.MathUtils.smootherstep(fall, 0, 1);
