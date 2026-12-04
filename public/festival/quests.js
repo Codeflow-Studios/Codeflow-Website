@@ -1,11 +1,11 @@
 import { managerSeat } from './backstage-layout.js';
-import { barberPatient } from './barber-layout.js';
+import { barberDeck, barberPatient } from './barber-layout.js';
 import { groupieTent } from './camping-layout.js';
 import { hiddenAreaAt, playerFloorHeight } from './layout.js';
 import { tourManagerAnchor } from './parking-layout.js';
 import { bookingAgent, vipDeck } from './vip-layout.js';
 
-const distance = 4;
+const discoveryDistance = 8;
 const messageDuration = 4500;
 const storageKey = 'skumic.festival.quests';
 const quests = [
@@ -120,12 +120,12 @@ export function createQuests(list, notification) {
 
   function update(player, tourPose) {
     const area = hiddenAreaAt(player.x, player.z, player.barberElevation);
-    if (!area) return;
+    if (!area || (area === 'barber' && player.barberElevation < barberDeck.height)) return;
     const y = playerFloorHeight(player) + player.jumpHeight + 1.15;
     for (const quest of quests) {
       if (quest.area !== area || found.has(quest.id)) continue;
       const point = quest.point ?? tourPosition(tourPose);
-      if (Math.hypot(player.x - point.x, y - point.y, player.z - point.z) <= distance) discover(quest.id);
+      if (Math.hypot(player.x - point.x, y - point.y, player.z - point.z) <= discoveryDistance) discover(quest.id);
     }
   }
 
