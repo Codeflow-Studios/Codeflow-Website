@@ -221,6 +221,22 @@ kbd { min-width: 18px; padding: 2px 4px; border: 1px solid #9c9aa4; border-botto
   .stand-scores li { padding-block: 1px; }
   .stand-own-score { padding-top: 4px; }
 }
+@media (pointer: coarse) {
+  .stand-scores {
+    width: min(calc((100vw - 32px) / 2), 220px);
+    padding: 6px 7px;
+    border-width: 2px;
+    box-shadow: 3px 3px #080711, 0 0 15px #050409a6;
+    font-size: 12px;
+    line-height: 1.15;
+  }
+  .stand-scores h2 { margin-bottom: 3px; font-size: clamp(14px, 4vw, 18px); }
+  .stand-scores p { margin-block: 4px; }
+  .stand-scores ol { margin: 3px 0 4px; }
+  .stand-scores li { padding: 1px 3px; gap: 3px; }
+  .stand-score-label, .stand-own-score { gap: 4px; }
+  .stand-own-score { padding-top: 4px; }
+}
 .eyebrow { font: 600 13px/1.05 var(--pixel); color: var(--accent); }
 #nearby-title { font: 700 24px/1 var(--pixel); }
 .play-button { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 12px; border: 2px solid var(--ink); border-bottom-width: 4px; background: var(--accent); color: var(--ink); font: 700 18px/1 var(--pixel); }
