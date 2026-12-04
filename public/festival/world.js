@@ -3,6 +3,7 @@ import { barSides, benches, drinkReady, festivalBar, hiddenAreaAt, lanterns, sid
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
+import { addSkyline } from './skyline.js';
 import { addGroundLight, festivalLights } from './ground-light.js';
 import { addStageArt } from './stage-art.js';
 import { addScenery } from './scenery.js';
@@ -281,6 +282,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   }
 
   addTerrain(THREE, scene);
+  const skyline = addSkyline(THREE, scene, seededRandom(916));
   const animateGroundLight = addGroundLight(THREE, scene);
 
   function strip(x, z, width, depth, color, light = true) {
@@ -783,6 +785,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   function frame(player, elapsed, time, marked, nearby) {
     rig.update(player, elapsed);
+    skyline.visible = !rig.overview;
     const areasChanged = setSecretAreas(player, rig.overview, time, elapsed, camera);
     const privatePosition = hiddenAreaAt(player.x, player.z, player.barberElevation);
     const visibleArea = rig.overview ? null : privatePosition;
