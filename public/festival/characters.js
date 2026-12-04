@@ -46,7 +46,7 @@ function rgba(hex) {
 }
 
 // An integer scanline painter keeps the silhouette, seams and highlights on the same pixel grid.
-function drawCharacter(outfit, direction, frame, index) {
+function drawCharacter(outfit, direction, frame, index, running = false) {
   const pixels = new Uint32Array(W * H);
   const [coat, shade, light, denim, hat, hatColor, skinIndex] = outfit;
   const [skinShade, skin, skinLight] = skinTones[skinIndex];
@@ -57,7 +57,7 @@ function drawCharacter(outfit, direction, frame, index) {
   const stage = hat === 'mic' || hat === 'guitar';
   const stride = moving ? [1, 0, -1, 0][frame] : 0;
   const passing = frame === 1 ? 1 : frame === 3 ? -1 : 0;
-  const bounce = moving && frame % 2 === 1 ? -1 : 0;
+  const bounce = moving && frame % 2 === 1 ? (running ? -2 : -1) : 0;
   const cheers = !artist && !stage && index % 3 === 1;
   let oy = 0;
   function dot(x, y, color) {
@@ -97,9 +97,10 @@ function drawCharacter(outfit, direction, frame, index) {
   function leg(sign, far) {
     const hip = side ? 17 + sign : 18 + sign * 4;
     const lifted = passing === sign;
-    const knee = hip + (side ? sign * stride * 3 + (lifted ? 2 : 0) : sign);
+    const knee = hip + (side ? sign * stride * 3 + (lifted ? 2 : 0) : sign + (running ? sign * stride * 3 : 0));
     const foot = knee + (side ? sign * stride * 3 - (lifted ? 4 : 0) : 0);
-    const footY = 47 - (lifted ? 3 : side ? (sign * stride < 0 ? 2 : 0) : Math.max(0, sign * stride) * 3);
+    const lift = lifted ? 3 : side ? (sign * stride < 0 ? 2 : 0) : Math.max(0, sign * stride) * 3;
+    const footY = 47 - lift * (running ? 2 : 1);
     poly([[hip - 3,29],[hip + 3,29],[knee + 3,36],[foot + 2,footY - 1],[foot - 2,footY - 1],[knee - 3,39]], far ? '#343949' : denim);
     line(hip - 1, 32, knee - 2, 38, far ? '#434857' : '#63717c');
     line(knee - 2, 40, foot - 2, footY - 3, '#535b68');
@@ -250,12 +251,15 @@ function drawCharacter(outfit, direction, frame, index) {
 export function createFlatArtistSprites() {
   const result = {};
   for (const [artist, index] of Object.entries(artistRows)) {
-    const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
-    const ctx = canvas.getContext('2d');
-    const pose = ctx.createImageData(W, H);
-    new Uint32Array(pose.data.buffer).set(drawCharacter(outfits[index], 0, 4, index));
-    ctx.putImageData(pose, 0, 0);
-    result[artist] = canvas;
+    const render = (frame, running) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+      const ctx = canvas.getContext('2d');
+      const pose = ctx.createImageData(W, H);
+      new Uint32Array(pose.data.buffer).set(drawCharacter(outfits[index], 0, frame, index, running));
+      ctx.putImageData(pose, 0, 0);
+      return canvas;
+    };
+    result[artist] = { idle: render(4, false), sprint: [0, 1, 2, 3].map(frame => render(frame, true)) };
   }
   return result;
 }

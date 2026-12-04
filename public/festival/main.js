@@ -67,7 +67,7 @@ let preferredArtist = null;
 try { preferredArtist = localStorage.getItem(artistKey); } catch { /* Private storage can be unavailable. */ }
 const player = { ...entrance, barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
   hasPaintball: false, markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0,
-  drinking: null, drunk: 0, drunkPhase: 0,
+  running: false, drinking: null, drunk: 0, drunkPhase: 0,
   artist: Object.hasOwn(artistNames, preferredArtist) ? preferredArtist : null };
 const visited = new Set();
 const held = new Set();
@@ -578,6 +578,7 @@ function walk(elapsed) {
   const moving = !privateOverview && length > movementDeadZone;
   const yaw = rig?.movementYaw(moving) ?? 0;
   player.speed = 0;
+  player.running = false;
   player.strafe = 0;
   player.forward = 0;
   if (!moving || !elapsed) return;
@@ -602,6 +603,7 @@ function walk(elapsed) {
   const travel = Math.hypot(deltaX, deltaZ);
   player.speed = travel / elapsed;
   if (!travel) return;
+  player.running = sprintFraction >= .96 && player.speed > walkingSpeed;
   player.heading = rig && !rig.overview ? yaw + Math.PI : Math.atan2(deltaX, deltaZ);
   // Project actual travel back onto the camera axes so wall slides animate correctly.
   player.strafe = (deltaX * Math.cos(yaw) - deltaZ * Math.sin(yaw)) / travel;

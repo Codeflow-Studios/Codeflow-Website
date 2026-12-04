@@ -344,8 +344,9 @@ export function createFlatWorld(container, paintball, service, security) {
   function drawPlayer(player, time) {
     ctx.save();
     ctx.translate(player.x, player.z);
-    const sprite = artists[player.artist];
-    if (sprite) {
+    const artist = artists[player.artist];
+    if (artist) {
+      const sprite = player.running && !reduceMotion.matches ? artist.sprint[Math.floor(time * 16) % 4] : artist.idle;
       const height = player.jumpHeight || 0;
       const shadow = 1 - height * .15;
       rectangle(0, .4, 2.35*shadow, .78*shadow, '#293c48');

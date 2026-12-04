@@ -291,7 +291,7 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     elbow.quaternion.setFromUnitVectors(lowerAxis, lower);
   }
 
-  let active='',phase=0,weight=0,facing=0, lateral=0,longitudinal=0;
+  let active='',phase=0,weight=0,facing=0, lateral=0,longitudinal=0, run=0;
   return (player,dt,time,overview,reduceMotion)=>{
     const id=player.artist==='matar'?'matar':'gauthier';
     const model=models[id];
@@ -308,24 +308,24 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     const compression=reduceMotion?0:(player.crouch || 0);
     model.root.rotation.y=facing;
     weight+=(Math.min(1,player.speed/6)-weight)*(1-Math.exp(-14*dt));
-    phase+=Math.min(15,player.speed*1.38)*dt;
+    run += (Number(player.running && !reduceMotion) - run) * (1 - Math.exp(-34 * dt));
+    phase += Math.min(19, player.speed * (1.29 + .20 * run)) * dt;
     const gaitBlend=1-Math.exp(-12*dt);
     lateral+=(-(player.strafe || 0)-lateral)*gaitBlend;
     longitudinal+=((player.forward || 0)-longitudinal)*gaitBlend;
     const motion=reduceMotion?0:weight*(1-airborne*.9);
     const idle=reduceMotion?0:Math.sin(time*2.1)*(1-weight);
-    const run=THREE.MathUtils.clamp((player.speed-6)/6,0,1);
     const stride=Math.sin(phase), swing=Math.cos(phase);
     const stagger = reduceMotion || !player.drunk ? 0 :
       Math.sin(player.drunkPhase * 5.2) * player.drunk * (.035 + .13 * motion);
-    model.pelvis.position.y=1.17+(.012-.036*stride*stride-.037*run)*motion+idle*.004-compression*.14;
+    model.pelvis.position.y=1.17+(.012-.036*stride*stride-.068*run)*motion+idle*.004-compression*.14;
     model.pelvis.rotation.y=stride*.045*motion*longitudinal;
     model.pelvis.rotation.z=-lateral*.035*motion+stagger;
     const drinking = player.drinking !== null && !overview;
     const equipped = player.hasPaintball && !drinking;
     model.marker.visible = equipped;
     model.cup.visible = drinking && player.drinking * drinkAnimationTime >= drinkPickupTime;
-    model.chest.rotation.set((equipped ? .08 : 0)+(.055+.072*run)*motion*longitudinal,
+    model.chest.rotation.set((equipped ? .08 : 0)+(.055+.15*run)*motion*longitudinal,
       (equipped ? -.55 : 0)-stride*.06*motion*longitudinal,
       (swing*.025-lateral*.11)*motion+stagger*.55);
     model.chest.rotation.x+=compression*.17-airborne*.11;
@@ -342,9 +342,9 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
       gripMarker(model, model.arms[1], supportGrip.x, supportGrip.y, supportGrip.z);
     } else {
       for (const { side, shoulder, elbow } of model.arms) {
-        shoulder.rotation.set(-.07 + side * stride * motion * .36 * longitudinal - airborne * .42,
+        shoulder.rotation.set(-.07 + side * stride * motion * (.36 + .33 * run) * longitudinal - airborne * .42,
           0, side * (.19 + airborne * .12));
-        elbow.rotation.set(-.28 - motion * .24 - airborne * .28, 0, 0);
+        elbow.rotation.set(-.28 - motion * (.24 + .48 * run) - airborne * .28, 0, 0);
       }
     }
     if (drinking) {
@@ -360,10 +360,10 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     }
     for(const {side,hip,knee,foot} of model.legs){
       // Target the sole first so the planted foot sits flat while the pelvis moves.
-      const forward=side*stride*(.26+.13*run)*motion*longitudinal+airborne*(side<0?.16:-.046);
+      const forward=side*stride*(.29+.27*run)*motion*longitudinal+airborne*(side<0?.16:-.046);
       const outward=side*(.035+Math.abs(lateral)*.1)*motion;
-      const sideStep=outward+lateral*side*stride*(.16+.065*run)*motion;
-      const lift=Math.max(0,side*swing)**1.6*(.145+.11*run)*motion+airborne*(side<0?.27:.16);
+      const sideStep=outward+lateral*side*stride*(.16+.16*run)*motion;
+      const lift=Math.max(0,side*swing)**1.6*(.145+.25*run)*motion+airborne*(side<0?.27:.16);
       const down=model.pelvis.position.y-.10-.115-lift;
       const reachSquared=down*down+forward*forward+sideStep*sideStep;
       const bend=Math.acos(THREE.MathUtils.clamp((reachSquared-.55**2-.43**2)/(2*.55*.43),-1,1));
