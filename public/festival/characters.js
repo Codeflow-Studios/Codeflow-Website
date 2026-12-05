@@ -313,6 +313,33 @@ export function addAreaCharacters(THREE, group, actors, reduceMotion) {
   return createCrowd(THREE, group, actors, outfits, skinTones, reduceMotion);
 }
 
+export function addTownPedestrians(THREE, scene, actors, reduceMotion) {
+  const districts = new Map();
+  for (const actor of actors) {
+    const [x, z] = actor.route[0];
+    const side = x < -55 ? 'west' : x > 55 ? 'east' : z < -40 ? 'north' : 'south';
+    if (!districts.has(side)) districts.set(side, []);
+    districts.get(side).push(actor);
+  }
+  const crowds = [...districts].map(([side, people]) => {
+    const group = new THREE.Group();
+    group.name = 'Town pedestrians (' + side + ')';
+    scene.add(group);
+    const animate = addAreaCharacters(THREE, group, people, reduceMotion);
+    const points = people.flatMap(person => person.route);
+    const xs = points.map(([x]) => x), zs = points.map(([, z]) => z);
+    return { group, animate, left: Math.min(...xs), right: Math.max(...xs), back: Math.min(...zs), front: Math.max(...zs) };
+  });
+  return (player, time, overview) => {
+    for (const { group, animate, left, right, back, front } of crowds) {
+      group.visible = overview || (
+        player.x >= left - 48 && player.x <= right + 48 && player.z >= back - 48 && player.z <= front + 48
+      );
+      if (group.visible) animate(time);
+    }
+  };
+}
+
 export function walkGuests(guests, routes, dt, onArrival) {
   for (const [index, actor] of guests.entries()) {
     if (actor.wait > 0) {

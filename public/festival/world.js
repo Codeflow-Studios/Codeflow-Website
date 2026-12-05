@@ -9,7 +9,7 @@ import { addSurroundings, developedGround } from './surroundings.js';
 import { addGroundLight, festivalLights } from './ground-light.js';
 import { addStageArt } from './stage-art.js';
 import { addScenery } from './scenery.js';
-import { addCharacters } from './characters.js';
+import { addCharacters, addTownPedestrians } from './characters.js';
 import { spruceCrown, festoonGlow } from './forest.js';
 import { createPixelRenderer } from './pixel-renderer.js';
 import { stageMural } from './stage-murals.js';
@@ -285,7 +285,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   }
 
   addTerrain(THREE, scene);
-  addSurroundings(THREE, scene, seededRandom(726));
+  const animateTown = addSurroundings(THREE, scene, seededRandom(726));
   addSkyline(THREE, scene, seededRandom(916));
   const animateGroundLight = addGroundLight(THREE, scene);
 
@@ -322,7 +322,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     const size = 3.8 + random() * 9, variant = random();
     if (x > 3 && x < 42 && z < -43 && z > -72) continue;
     if (onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .43)) continue;
-    if (developedGround(x, z, size * .32)) continue;
+    if (developedGround(x, z, size * .43)) continue;
     pine(x, z, size, variant);
   }
   for (let i = 0; i < 42; i++) {
@@ -331,7 +331,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     if (Math.abs(x) <= 50 && z > -43 && z < 43) continue;
     const size = 1 + random() * 3, variant = random() * tau;
     if (onBackstageGround(x, z) || onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .48)) continue;
-    if (developedGround(x, z, size * .45)) continue;
+    if (developedGround(x, z, Math.max(size, 1.4) * .52)) continue;
     prop(rock, '#3c4e52', x, .35, z, size, 1.2, 1.4, variant);
   }
 
@@ -695,7 +695,8 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   const animateStage = addStageArt(THREE, scene, venues, reduceMotion);
   const animateScenery = addScenery(THREE, scene, reduceMotion);
-  const festivalWalkers = paintball.walkers.filter(walker => walker.area === null);
+  const festivalWalkers = paintball.walkers.filter(walker => walker.area === null && !walker.town);
+  const animateTownPedestrians = addTownPedestrians(THREE, scene, paintball.walkers.filter(walker => walker.town), reduceMotion);
   const campingWalkers = paintball.walkers.filter(walker => walker.area === 'camping');
   const animateCharacters = addCharacters(THREE, scene, reduceMotion, festivalWalkers, bar.staff);
   const animatePaintball = addPaintballEffects(THREE, scene, paintball, reduceMotion);
@@ -793,6 +794,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     const visibleArea = rig.overview ? null : privatePosition;
     playerModels.visible = !rig.overview || !privatePosition;
     animateCharacters(player, elapsed, time, rig.overview);
+    animateTownPedestrians(player, time, rig.overview);
     animateSecurity(player, rig.overview, elapsed, reduceMotion);
     bar.update(time, visibleArea === 'barber');
     animatePlayer(player, elapsed, time, rig.overview, reduceMotion);
@@ -809,6 +811,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     }
     animateAtmosphere(time);
     animateScenery(time);
+    animateTown(reduceMotion ? 0 : time);
     animateStage(time);
     animateMerchStand(time);
     const gate = nearby || marked;

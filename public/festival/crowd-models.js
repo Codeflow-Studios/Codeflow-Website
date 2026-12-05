@@ -70,7 +70,12 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
     part(chest, cylinder, trim, 0, .283, 0, .072, .018, .060);
     const stageStyle = actor.musician;
     if (stageStyle) stageJacket(chest, stageStyle, hem, trim);
-    else if (index % 3 === 0) part(chest, box, trim, 0, .19, .095, .125, .035, .009);
+    else if (actor.town && index % 4 === 1) {
+      const strap = part(chest, box, '#5e5263', 0, .144, .106, .020, .264, .013);
+      strap.rotation.z = .59;
+      part(chest, box, '#725e71', .11, -.002, .106, .133, .092, .066);
+      part(chest, box, '#bc9a86', .111, .012, .145, .105, .021, .009);
+    } else if (index % 3 === 0) part(chest, box, trim, 0, .19, .095, .125, .035, .009);
     const head = joint(chest, 0, .305, .004);
     part(head, cylinder, skin, 0, .008, 0, .039, .07, .038);
     part(head, round, skin, 0, .085, 0, .081, .106, .075);

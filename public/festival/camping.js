@@ -1,6 +1,7 @@
 import { campingDealer, campingLamps, campingLane, campingRails, campsite, campingTents, groupieTent, inCamping } from './camping-layout.js';
 import { managerReactionTime } from './paintball.js';
 import { addAreaCharacters } from './characters.js';
+import { clearOfTownPavement } from './surroundings.js';
 
 const profiles = {
   ridge: [[-.5, 0], [-.43, .30], [0, 1], [.43, .30], [.5, 0]],
@@ -229,6 +230,7 @@ export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers)
 
   const leaves = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#617d75', roughness: 1 });
   function tree(group, x, z, height) {
+    if (!clearOfTownPavement(x, z, Math.max(2.45, height * .43))) return;
     part(group, cylinder, '#343c3c', x, height * .14, z, height * .13, height * .28, height * .13);
     const crown = new THREE.Mesh(spruce, leaves);
     crown.position.set(x, 0, z);

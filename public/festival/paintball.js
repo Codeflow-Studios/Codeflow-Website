@@ -1,10 +1,11 @@
-import { canWalk, entrance, hiddenAreaAt, playerFloorHeight, solids } from './layout.js';
+import { canWalk, entrance, hiddenAreaAt, inTown, playerFloorHeight, solids } from './layout.js';
 import { dropWalker, stepRagdoll } from './ragdoll.js';
 import { managerSeat } from './backstage-layout.js';
 import { createTourManager } from './tour-manager-motion.js';
 import { barberFloorAt, barberPatient, hitsBarberDeck } from './barber-layout.js';
 import { campingRoutes, hitGroupie } from './camping-layout.js';
 import { bookingAgent as agentPosition, hitsVipFloor, vipDeck, vipFloorHeight } from './vip-layout.js';
+import { townRoutes } from './town-routes.js';
 
 const routes = [
   [[-4, 16], [4, 16], [4, 21], [-4, 21]],
@@ -105,11 +106,11 @@ function hitPrAgent({ x, y, z, area }) {
 }
 
 export function createPaintball(onHit, reduceMotion = false, security) {
-  function walkerOnRoute(route, i, area, start = 0) {
+  function walkerOnRoute(route, i, area, start = 0, town = false) {
     const [x, z] = route[start];
     const stop = (start + 1) % route.length;
     return {
-      x, z, y: .066, route, stop, area, size: 2.25 + i % 4 * .09,
+      x, z, y: town ? .106 : .066, route, stop, area, town, size: 2.25 + i % 4 * .09,
       outfit: 1 + i % 8, phase: i * 1.9, walking: true, pace: 1.35 + (i % 5) * .18,
       heading: Math.atan2(route[stop][0] - x, route[stop][1] - z),
       paintTime: 0, react: 0, color: paintColors[0], hits: 0, downed: false, fall: 0, doll: null,
@@ -119,8 +120,13 @@ export function createPaintball(onHit, reduceMotion = false, security) {
     ...routes.map((route, i) => walkerOnRoute(route, i, null)),
     ...routes.map((route, i) => walkerOnRoute(route, i + routes.length, null, 2)),
     ...campingRoutes.map((route, i) => walkerOnRoute(route, i + routes.length * 2, 'camping')),
+    ...townRoutes.flatMap((route, i) => [
+      walkerOnRoute(route, i + 37, null, 0, true),
+      walkerOnRoute(route, i + 88, null, 2, true),
+    ]),
   ];
-  const canWalkHere = (walker, x, z) => hiddenAreaAt(x, z) === walker.area && canWalk(x, z, walker.area !== null);
+  const canWalkHere = (walker, x, z) => hiddenAreaAt(x, z) === walker.area &&
+    (!walker.town || inTown(x, z)) && canWalk(x, z, walker.area !== null);
   const balls = [];
   const bursts = [];
   const capsules = [];

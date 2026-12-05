@@ -5,10 +5,11 @@ import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paint
 import { createFlatArtistSprites, createFlatWalkerSprites } from './characters.js';
 import { makeFestivalSurfaceCanvas } from './terrain.js';
 import { festivalLights, puddles } from './ground-light.js';
-import { cityBlocks, streets, townBounds, townBuildings } from './surroundings.js';
+import { cityBlocks, parkFixtures, sidewalkWidth, streets, townBounds, townBuildings, townCrossings, townFurniture } from './surroundings.js';
 import { dollLimbs } from './ragdoll.js';
 
 const { dark, purple, pink, yellow } = festivalLights;
+const cityParkFixtures = new Map(cityBlocks.filter(block => block.type === 'park').map(block => [block, parkFixtures(block)]));
 
 export function createFlatWorld(container, paintball, service, security) {
   const canvas = document.createElement('canvas');
@@ -98,19 +99,28 @@ export function createFlatWorld(container, paintball, service, security) {
     ctx.scale(scale, scale);
     rectangle(centerX, centerZ, width / scale, height / scale, '#151c25');
     for (const [x, z, roadWidth, roadDepth] of streets) {
-      rectangle(x, z, roadWidth + 2.4, roadDepth + 2.4, '#535064');
+      rectangle(x, z, roadWidth + sidewalkWidth * 2, roadDepth + sidewalkWidth * 2, '#535064');
+    }
+    for (const [x, z, roadWidth, roadDepth] of streets) {
       rectangle(x, z, roadWidth, roadDepth, '#34384c');
     }
-    for (const { x, z, w, d, type } of cityBlocks) {
+    for (const [x, z, roadWidth] of townCrossings) {
+      for (let stripe = -2; stripe <= 2; stripe++) rectangle(x + stripe * .60, z, .28, roadWidth - .9, '#b4afab');
+    }
+    for (const block of cityBlocks) {
+      const { x, z, w, d, type } = block;
       rectangle(x, z, w, d, type === 'park' ? '#284439' : '#3f394e');
       if (type === 'park') {
         rectangle(x, z, w - .8, 1.5, '#817266');
         rectangle(x, z, 1.5, d - .8, '#817266');
-        disc(x, z, Math.min(w, d) * .145, '#568599');
-        for (const a of [-1, 1]) for (const b of [-1, 1]) disc(x + a * w * .29, z + b * d * .31, 1.35, '#4b6e5c');
+        const { fountain, benches, trees: parkTrees } = cityParkFixtures.get(block);
+        disc(x, z, fountain.radius, '#568599');
+        for (const tree of parkTrees) disc(tree.x, tree.z, tree.size * .5, '#4b6e5c');
+        for (const bench of benches) rectangle(bench.x, bench.z, bench.length, .66, '#9d655e');
       }
     }
     for (const { x, z, width, depth } of townBuildings) rectangle(x, z, width, depth, '#70617e');
+    for (const { x, z, width, depth, paint } of townFurniture) rectangle(x, z, width, depth, paint);
     for (const edge of [townBounds.minX, townBounds.maxX]) rectangle(edge, 0, 1, 261, '#797589');
     for (const edge of [townBounds.minZ, townBounds.maxZ]) rectangle(0, edge, 261, 1, '#797589');
     ctx.fillStyle = grass;

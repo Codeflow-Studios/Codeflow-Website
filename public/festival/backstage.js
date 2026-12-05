@@ -1,6 +1,7 @@
 import { backstageBar, backstageCabins, backstageFences, backstageMusicianRoutes, backstagePassages, backstageTables, backstageYard,
   inBackstage, managerCabin, managerSeat, onBackstageGround } from './backstage-layout.js';
 import { addAreaCharacters, backstageOutfits, walkGuests } from './characters.js';
+import { clearOfTownPavement } from './surroundings.js';
 import { barServingTime, drinkReady } from './layout.js';
 import { managerReactionTime } from './paintball.js';
 
@@ -87,6 +88,7 @@ export function addBackstage(THREE, scene, spruce, reduceMotion, loading, barSer
   }
 
   function shrub(group, x, z, size) {
+    if (!clearOfTownPavement(x, z, size * 1.10)) return;
     const green = ['#304f46', '#28423d', '#3b594b', '#253c40'];
     for (let i = 0; i < 3; i++) {
       const spread = random() * Math.PI * 2;
@@ -98,6 +100,7 @@ export function addBackstage(THREE, scene, spruce, reduceMotion, loading, barSer
       random() * 6.283, undergrowth);
   }
   function tree(group, x, z, height) {
+    if (!clearOfTownPavement(x, z, height * .43)) return;
     prop(group, cylinder, '#36393a', x, height * .16, z, height * .11, height * .32, height * .11);
     prop(group, spruce, random() > .45 ? '#77958b' : '#5c7e75', x, 0, z, height, height, height,
       random() * 6.283, leaves);
