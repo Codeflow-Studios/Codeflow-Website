@@ -325,7 +325,7 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     const equipped = player.hasPaintball && !drinking;
     model.marker.visible = equipped;
     model.cup.visible = drinking && player.drinking * drinkAnimationTime >= drinkPickupTime;
-    model.chest.rotation.set((equipped ? .08 : 0)+(.055+.15*run)*motion*longitudinal,
+    model.chest.rotation.set((equipped ? .08 : 0)+(.055+.111*run)*motion*longitudinal,
       (equipped ? -.55 : 0)-stride*.06*motion*longitudinal,
       (swing*.025-lateral*.11)*motion+stagger*.55);
     model.chest.rotation.x+=compression*.17-airborne*.11;
@@ -342,9 +342,9 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
       gripMarker(model, model.arms[1], supportGrip.x, supportGrip.y, supportGrip.z);
     } else {
       for (const { side, shoulder, elbow } of model.arms) {
-        shoulder.rotation.set(-.07 + side * stride * motion * (.36 + .33 * run) * longitudinal - airborne * .42,
+        shoulder.rotation.set(-.07 + side * stride * motion * (.36 + .26 * run) * longitudinal - airborne * .42,
           0, side * (.19 + airborne * .12));
-        elbow.rotation.set(-.28 - motion * (.24 + .48 * run) - airborne * .28, 0, 0);
+        elbow.rotation.set(-.28 - motion * (.24 + .38 * run) - airborne * .28, 0, 0);
       }
     }
     if (drinking) {
@@ -360,10 +360,10 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     }
     for(const {side,hip,knee,foot} of model.legs){
       // Target the sole first so the planted foot sits flat while the pelvis moves.
-      const forward=side*stride*(.29+.27*run)*motion*longitudinal+airborne*(side<0?.16:-.046);
+      const forward=side*stride*(.29+.22*run)*motion*longitudinal+airborne*(side<0?.16:-.046);
       const outward=side*(.035+Math.abs(lateral)*.1)*motion;
       const sideStep=outward+lateral*side*stride*(.16+.16*run)*motion;
-      const lift=Math.max(0,side*swing)**1.6*(.145+.25*run)*motion+airborne*(side<0?.27:.16);
+      const lift=Math.max(0,side*swing)**1.6*(.145+.22*run)*motion+airborne*(side<0?.27:.16);
       const down=model.pelvis.position.y-.10-.115-lift;
       const reachSquared=down*down+forward*forward+sideStep*sideStep;
       const bend=Math.acos(THREE.MathUtils.clamp((reachSquared-.55**2-.43**2)/(2*.55*.43),-1,1));

@@ -11,6 +11,7 @@ export const arcadeGames = {
 };
 const base = '/api/skumic-scores';
 const day = 86_400_000;
+const festivalQuests = new Set(['manager','tour','booking','pr','digital','groupie']);
 const origins = [
   'https://codeflowstudios.be', 'https://www.codeflowstudios.be',
   'https://codeflow-studios-production.up.railway.app',
@@ -50,6 +51,7 @@ function createStore(dir, now) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS players (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, alias TEXT NOT NULL UNIQUE, joined INTEGER NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS player_names (player INTEGER PRIMARY KEY REFERENCES players(id), name TEXT NOT NULL);' +
+    'CREATE TABLE IF NOT EXISTS player_quest_bonus (player INTEGER PRIMARY KEY REFERENCES players(id));' +
     'CREATE TABLE IF NOT EXISTS arcade_sessions (token TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id), expires INTEGER NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS arcade_runs (id TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id), game TEXT NOT NULL, started INTEGER NOT NULL, score INTEGER, finished INTEGER);' +
     'CREATE TABLE IF NOT EXISTS highscores (game TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id), score INTEGER NOT NULL, achieved INTEGER NOT NULL, PRIMARY KEY (game,player));' +
@@ -68,8 +70,9 @@ function createStore(dir, now) {
   const lookupPlayer = sql('SELECT id,alias FROM players WHERE email=?');
   const publicAlias = 'COALESCE(player_names.name,players.alias) AS alias';
   const storeSession = sql('INSERT INTO arcade_sessions(token,player,expires) VALUES(?,?,?)');
-  const getSession = sql(`SELECT players.id,${publicAlias},player_names.name,expires FROM arcade_sessions
+  const getSession = sql(`SELECT players.id,${publicAlias},player_names.name,expires,player_quest_bonus.player AS questBonus FROM arcade_sessions
     JOIN players ON players.id=arcade_sessions.player LEFT JOIN player_names ON player_names.player=players.id
+    LEFT JOIN player_quest_bonus ON player_quest_bonus.player=players.id
     WHERE token=? AND expires>?`);
   const removeExpiredSessions = sql('DELETE FROM arcade_sessions WHERE expires<=?');
   const deleteExpiredRuns = sql('DELETE FROM arcade_runs WHERE finished IS NULL AND started<?');
@@ -79,12 +82,26 @@ function createStore(dir, now) {
   const finishRun = sql('UPDATE arcade_runs SET score=?,finished=? WHERE id=?');
   const upsertBest = sql('INSERT INTO highscores VALUES (?,?,?,?) ON CONFLICT(game,player) DO UPDATE SET score=excluded.score, achieved=excluded.achieved WHERE excluded.score>highscores.score');
   const addWin = sql('INSERT INTO highscores VALUES (?,?,1,?) ON CONFLICT(game,player) DO UPDATE SET score=highscores.score+1, achieved=excluded.achieved');
-  const personal = sql('SELECT score,achieved FROM highscores WHERE game=? AND player=?');
-  const rank = sql('SELECT count(*)+1 AS position FROM highscores WHERE game=? AND (score>? OR (score=? AND (achieved<? OR (achieved=? AND player<?))))');
+  const unlockQuestBonus = sql('INSERT INTO player_quest_bonus(player) VALUES(?) ON CONFLICT(player) DO NOTHING');
+  const lookupQuestBonus = sql('SELECT player FROM player_quest_bonus WHERE player=?');
   const lookupName = sql('SELECT name FROM player_names WHERE player=?');
-  const rankings = 'FROM highscores JOIN players ON players.id=highscores.player LEFT JOIN player_names ON player_names.player=players.id WHERE game=? ORDER BY score DESC,achieved,highscores.player';
-  const top = sql(`SELECT ${publicAlias},highscores.score ${rankings} LIMIT ?`);
-  const privateTop = sql(`SELECT ${publicAlias},players.email,highscores.score,highscores.achieved ${rankings} LIMIT 100`);
+  // Rank by the rounded, effective score. Keep submitted scores intact for retries and tie-breaking.
+  const scores = `WITH scores AS (
+    SELECT highscores.player, highscores.achieved, ${publicAlias}, players.email,
+      CASE WHEN player_quest_bonus.player IS NOT NULL AND highscores.game <> 'fighters'
+        THEN highscores.score + (highscores.score + 5) / 10 ELSE highscores.score END AS score
+    FROM highscores
+    JOIN players ON players.id=highscores.player
+    LEFT JOIN player_names ON player_names.player=players.id
+    LEFT JOIN player_quest_bonus ON player_quest_bonus.player=highscores.player
+    WHERE highscores.game=?
+  )`;
+  const order = 'ORDER BY score DESC, achieved, player';
+  const personal = sql(`${scores} SELECT score,achieved FROM scores WHERE player=?`);
+  const rank = sql(`${scores} SELECT count(*)+1 AS position FROM scores
+    WHERE score>? OR (score=? AND (achieved<? OR (achieved=? AND player<?)))`);
+  const top = sql(`${scores} SELECT alias,score FROM scores ${order} LIMIT ?`);
+  const privateTop = sql(`${scores} SELECT alias,email,score,achieved FROM scores ${order} LIMIT 100`);
   let nextCleanup = 0;
   function register(email, name) {
     return transact(() => {
@@ -101,7 +118,7 @@ function createStore(dir, now) {
       const token = code(32);
       const expires = time + 30 * day;
       storeSession.run(sha(token), row.id, expires);
-      return { token, alias: savedName ?? row.alias, named: Boolean(savedName), expires };
+      return { token, alias: savedName ?? row.alias, named: Boolean(savedName), expires, questBonus: Boolean(lookupQuestBonus.get(row.id)) };
     });
   }
   function start(player, game) {
@@ -138,6 +155,7 @@ function createStore(dir, now) {
   }
   return {
     register, start, finish,
+    unlockQuestBonus: player => { unlockQuestBonus.run(player.id); return { questBonus: true }; },
     session: token => getSession.get(sha(token), now()),
     leaderboard: (game, limit = 25) => top.all(game, limit),
     personalScore: (game, id) => personal.get(game, id)?.score ?? null,
@@ -227,7 +245,18 @@ export function createArcadeScores({ env, now }) {
       const player = token && db().session(token);
       if (!player) fail(401, 'Je speelsessie is verlopen. Vul je e-mailadres opnieuw in.');
       limit('player:' + player.id, 75);
-      if (action === '/session') { send(req, res, 200, { alias: player.alias, named: Boolean(player.name), expires: player.expires }); return; }
+      if (action === '/session') {
+        send(req, res, 200, { alias: player.alias, named: Boolean(player.name), expires: player.expires, questBonus: Boolean(player.questBonus) });
+        return;
+      }
+      if (action === '/quest-bonus') {
+        const ids = data.quests;
+        if (!Array.isArray(ids) || ids.length !== festivalQuests.size || new Set(ids).size !== festivalQuests.size ||
+            !ids.every(id => festivalQuests.has(id))) {
+          fail(422, 'Voltooi alle festivalquests voor de bonus.');
+        }
+        send(req, res, 200, db().unlockQuestBonus(player)); return;
+      }
       if (action === '/run' && validGame(data.game)) { send(req, res, 201, db().start(player, data.game)); return; }
       if (action === '/finish' && typeof data.run === 'string' && /^[a-f0-9]{36}$/.test(data.run) &&
           Number.isSafeInteger(data.score) && data.score >= 0 && data.score <= 1_000_000_000) {

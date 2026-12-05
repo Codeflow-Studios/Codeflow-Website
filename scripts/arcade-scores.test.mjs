@@ -139,4 +139,28 @@ test('arcade scores stay private and persist across server restarts', async t =>
   const report = response.text;
   assert.match(report, /score-one@example\.test/);
   assert.match(report, /score-two@example\.test/);
+
+  const previous = await run('rave', another.token, 351);
+  assert.equal(previous.rank, 2);
+  const quests = ['manager', 'tour', 'booking', 'pr', 'digital', 'groupie'];
+  assert.equal((await api('quest-bonus', { quests }, null)).status, 401);
+  assert.equal((await api('quest-bonus', { quests: quests.slice(0, -1) }, another.token)).status, 422);
+  assert.equal((await api('quest-bonus', { quests: [...quests.slice(0, -1), 'manager'] }, another.token)).status, 422);
+  assert.equal((await api('session', {}, another.token)).data.questBonus, false);
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual((await api('quest-bonus', { quests }, another.token)).data, { questBonus: true });
+  }
+  assert.deepEqual((await api('finish', { run: previous.ticket, score: 351 }, another.token)).data, { best: 386, rank: 1 });
+  assert.equal((await api('leaderboard?game=crowd&scope=stand', undefined, another.token)).data.ownScore, 176);
+  const topRave = (await api('leaderboard?game=rave')).data.leaders;
+  assert.deepEqual(topRave, [{ alias: 'José DJ_8', score: 386 }, { alias: 'Meester Beat', score: 380 }]);
+  assert.equal((await run('dixie', another.token, 405)).best, 446);
+  assert.equal((await run('fighters', another.token, 1)).best, 1);
+  assert.equal((await api('session', {}, token)).data.questBonus, false);
+
+  await stop();
+  await startServer();
+  assert.equal((await api('session', {}, another.token)).data.questBonus, true);
+  assert.equal((await api('register', { email: 'score-two@example.test' })).data.questBonus, true);
+  assert.deepEqual((await api('leaderboard?game=rave')).data.leaders, topRave);
 });

@@ -8,6 +8,7 @@ import { bookingAgent, vipDeck } from './vip-layout.js';
 const discoveryDistance = 8;
 const messageDuration = 4500;
 const storageKey = 'skumic.festival.quests';
+const bonusNoticeKey = 'skumic.festival.questBonusNotice';
 const quests = [
   { id: 'manager', name: 'Manager', area: 'backstage', point: { ...managerSeat, y: 1.58 } },
   { id: 'tour', name: 'Tourmanager', area: 'parking' },
@@ -27,9 +28,12 @@ function tourPosition({ pitch, roll }) {
   };
 }
 
-export function createQuests(list, notification) {
-  let previous;
-  try { previous = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Progress still works for this visit. */ }
+export function createQuests(list, notification, claimBonus) {
+  let previous, notified;
+  try {
+    previous = JSON.parse(localStorage.getItem(storageKey));
+    notified = localStorage.getItem(bonusNoticeKey) === '1';
+  } catch { /* Progress still works for this visit. */ }
   const found = new Set(Array.isArray(previous) ? previous : []);
   const rows = new Map();
   for (const { id, name } of quests) {
@@ -97,7 +101,9 @@ export function createQuests(list, notification) {
     }
     announcing = true;
     notification.hidden = false;
-    notification.textContent = queue.shift() + ' gevonden!';
+    const { message, finale } = queue.shift();
+    notification.textContent = message;
+    notification.classList.toggle('quest-finale', Boolean(finale));
     notification.classList.remove('quest-reveal');
     void notification.offsetWidth;
     notification.classList.add('quest-reveal');
@@ -114,7 +120,8 @@ export function createQuests(list, notification) {
     found.add(id);
     completeRow(id);
     try { localStorage.setItem(storageKey, JSON.stringify([...found])); } catch { /* Progress still works for this visit. */ }
-    queue.push(quests.find(quest => quest.id === id).name);
+    queue.push({ message: quests.find(quest => quest.id === id).name + ' gevonden!' });
+    syncBonus();
     if (!announcing) announce();
   }
 
@@ -129,5 +136,19 @@ export function createQuests(list, notification) {
     }
   }
 
-  return { update, discover };
+  function syncBonus() {
+    const completed = quests.map(quest => quest.id);
+    if (!completed.every(id => found.has(id))) return;
+    void claimBonus(completed);
+    if (notified) return;
+    notified = true;
+    try { localStorage.setItem(bonusNoticeKey, '1'); } catch { /* The celebration still plays. */ }
+    queue.push(
+      { message: 'Alle quests voltooid!', finale: true },
+      { message: '+10% bonus op alle minigames', finale: true },
+    );
+    if (!announcing) announce();
+  }
+
+  return { update, discover, syncBonus };
 }

@@ -552,6 +552,18 @@ body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
   top: auto;
   bottom: max(62px, calc(env(safe-area-inset-bottom) + 55px));
 }
+.quest-notice.quest-finale, #wheel-dialog .quest-notice.quest-finale {
+  top: 50%;
+  bottom: auto;
+  background: #251137;
+  border-color: #fa9acb;
+  color: #fff2aa;
+  box-shadow: 0 0 34px #fa2d827a, 4px 5px 0 #0d0b20;
+  font-size: clamp(1.35rem, 5vw, 2.85rem);
+}
+@media (any-pointer: coarse) and (orientation: portrait) {
+  #game-input-note { display: none; }
+}
 .quest-reveal { animation: quest-reveal 4.5s ease both; }
 @keyframes quest-reveal {
   0% { opacity: 0; transform: translate(-50%, -29%) scale(.82); }

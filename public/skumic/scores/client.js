@@ -1,5 +1,5 @@
 (() => {
-  const rankingPath = '/skumic/scores/?v=hall-of-champs-1';
+  const rankingPath = '/skumic/scores/?v=champs-letter-1';
   const net = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
     ? location.origin : 'https://codeflow-studios-production.up.railway.app';
   const endpoint = net + '/api/skumic-scores';
@@ -11,6 +11,7 @@
   let toastTimer;
   let toast;
   let shared = null;
+  const claimingQuestBonus = new Set();
 
   function read(key) {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -60,7 +61,7 @@
     if (token) headers.Authorization = 'Bearer ' + token;
     const response = await fetch(endpoint + '/' + action, {
       method, headers, body: data === undefined ? undefined : JSON.stringify(data),
-      credentials: 'omit', cache: 'no-store', keepalive: action === 'finish',
+      credentials: 'omit', cache: 'no-store', keepalive: action === 'finish' || action === 'quest-bonus',
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || !result) {
@@ -211,8 +212,18 @@
     write(pendingKey, [...pending().filter(row => row.run !== record.run).slice(-15), record]);
     void send(record, ticket.token, true);
   }
+  async function claimQuestBonus(quests) {
+    const session = current();
+    if (!session || session.questBonus || claimingQuestBonus.has(session.token)) return;
+    claimingQuestBonus.add(session.token);
+    try {
+      const result = await request('quest-bonus', { quests }, session.token);
+      if (result.questBonus && current()?.token === session.token) publishSession({ ...session, questBonus: true });
+    } catch { /* Completed quests remain available to sync at the next sign-in or connection. */ }
+    finally { claimingQuestBonus.delete(session.token); }
+  }
   window.addEventListener('online', flush);
-  window.SkumicScores = { identify, begin, finish,
+  window.SkumicScores = { identify, begin, finish, claimQuestBonus,
     leaderboard: game => request('leaderboard?game=' + encodeURIComponent(game)),
     standScores: game => request('leaderboard?game=' + encodeURIComponent(game) + '&scope=stand', undefined, current()?.token),
   };

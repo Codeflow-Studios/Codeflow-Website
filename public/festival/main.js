@@ -21,7 +21,8 @@ const wheelSlap = $('wheel-slap');
 const ejection = $('ejection-dialog');
 const sprintButton = $('sprint');
 const questNotice = $('quest-notice');
-const quests = createQuests($('quest-list'), questNotice);
+const quests = createQuests($('quest-list'), questNotice, window.SkumicScores.claimQuestBonus);
+window.addEventListener('online', quests.syncBonus);
 const gameView = $('game-view');
 const openSeparately = $('open-separately');
 const joystick = $('joystick');
@@ -285,6 +286,7 @@ async function enterGame() {
   enteringGame = true;
   try {
     if (!await window.SkumicScores.identify()) return;
+    quests.syncBonus();
   } finally {
     enteringGame = false;
   }
@@ -810,6 +812,7 @@ async function start() {
     requestAnimationFrame(animate);
   }
   await welcome;
+  quests.syncBonus();
   starting = false;
   requestAnimationFrame(animate);
 }

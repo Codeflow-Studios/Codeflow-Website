@@ -54,6 +54,7 @@ function missionMarkup(q){
   return `<article class="mission-card ${complete?'completed':''}"><div class="mission-symbol">${complete?'✓':q.symbol}</div><div class="mission-copy"><h3>${q.title}</h3><p>${q.text}</p><div class="mission-progress" role="progressbar" aria-label="${q.title}" aria-valuenow="${complete?q.goal:v}" aria-valuemin="0" aria-valuemax="${q.goal}"><span style="width:${complete?100:v/q.goal*100}%"></span></div><div class="mission-numbers"><span>${complete?'COMPLETE':`${v} / ${q.goal}`}</span><strong>${complete?'BADGE EARNED':'FLIGHT CHALLENGE'}</strong></div></div></article>`;
 }
 function setMode(next){
+  $('rave-touch').hidden=next!=='running';
   mode=next;$('home').hidden=next!=='home';$('hud').hidden=next==='home';$('pause-panel').hidden=next!=='paused';$('results').hidden=next!=='over';
   $('power-status').hidden=next!=='running';$('run-hint').hidden=next!=='running';$('arcade-hud').hidden=next==='home';$('live-goal').hidden=next!=='running';$('pulse-action').hidden=next==='home'||next==='over';$('pulse-action').disabled=next!=='running';
   keyHeld=pointerHeld=false;accumulator=0;last=performance.now();
@@ -201,8 +202,17 @@ $('sound').onclick=()=>{profile.sound=!profile.sound;sound.setEnabled(profile.so
 $('modal').addEventListener('close',()=>returnFocus?.focus({preventScroll:true}));
 $('pulse-action').onclick=usePulse;
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else toast('FULLSCREEN IS NOT AVAILABLE IN THIS BROWSER')}catch{toast('FULLSCREEN IS NOT AVAILABLE HERE')}};
-canvas.addEventListener('pointerdown',e=>{if(mode!=='running')return;e.preventDefault();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointerHeld=true;tone('thrust')});
-for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>pointerHeld=false);
+for(const pad of [canvas,$('rave-touch')]){
+  pad.addEventListener('pointerdown',e=>{
+    if(mode!=='running')return;
+    e.preventDefault();
+    canvas.focus({preventScroll:true});
+    pad.setPointerCapture(e.pointerId);
+    pointerHeld=true;
+    tone('thrust');
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,()=>pointerHeld=false);
+}
 document.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]')||e.target.matches('select,option,input'))return;
   if(['ShiftLeft','ShiftRight','KeyX'].includes(e.code)&&!e.repeat){e.preventDefault();usePulse();return;}
