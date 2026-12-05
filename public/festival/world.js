@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { barSides, benches, drinkReady, festivalBar, festivalFences, hiddenAreaAt, lanterns, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
+import { barSides, benches, clearOfTravelRoutes, drinkReady, festivalBar, festivalFences, hiddenAreaAt, lanterns, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
@@ -310,7 +310,11 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     for (let i = 0; i < 6; i++) {
       const t = random() * tau;
       const radius = size * (.30 + random() * .24);
-      prop(round, '#375c54', x + Math.cos(t) * radius, .32, z + Math.sin(t) * radius, .8 + random() * .66, .66, 1.2);
+      const shrubX = x + Math.cos(t) * radius, shrubZ = z + Math.sin(t) * radius;
+      const width = .8 + random() * .66;
+      if (clearOfTravelRoutes(shrubX, shrubZ, Math.max(width, 1.2) / 2)) {
+        prop(round, '#375c54', shrubX, .32, shrubZ, width, .66, 1.2);
+      }
     }
   }
 
@@ -322,7 +326,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     const size = 3.8 + random() * 9, variant = random();
     if (x > 3 && x < 42 && z < -43 && z > -72) continue;
     if (onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .43)) continue;
-    if (developedGround(x, z, size * .43)) continue;
+    if (developedGround(x, z, size * .43) || !clearOfTravelRoutes(x, z, size * .43)) continue;
     pine(x, z, size, variant);
   }
   for (let i = 0; i < 42; i++) {
@@ -331,7 +335,8 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     if (Math.abs(x) <= 50 && z > -43 && z < 43) continue;
     const size = 1 + random() * 3, variant = random() * tau;
     if (onBackstageGround(x, z) || onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .48)) continue;
-    if (developedGround(x, z, Math.max(size, 1.4) * .52)) continue;
+    const footprint = Math.max(size, 1.4) * .52;
+    if (developedGround(x, z, footprint) || !clearOfTravelRoutes(x, z, footprint)) continue;
     prop(rock, '#3c4e52', x, .35, z, size, 1.2, 1.4, variant);
   }
 

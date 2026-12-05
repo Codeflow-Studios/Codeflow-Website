@@ -1,9 +1,8 @@
 import { addAreaCharacters, walkGuests } from './characters.js';
-import { drinkReady } from './layout.js';
+import { clearOfTravelRoutes, drinkReady } from './layout.js';
 import { managerReactionTime } from './paintball.js';
 import { bookingAgent, inVip, vipBar, vipDeck, vipDeckRails, vipFloorHeight, vipGate, vipLanding, vipStairs } from './vip-layout.js';
 import { foregroundPortrait } from './portrait.js';
-import { clearOfTownPavement } from './surroundings.js';
 
 const guestRoutes = [
   [[-55.0, 27.1], [-54.5, 16.9], [-56.4, 12.1], [-59.4, 15.6], [-59.2, 24.8]],
@@ -175,7 +174,7 @@ export function addVip(THREE, scene, spruce, reduceMotion, loading, barService) 
     const x = vipDeck.left + .15 + (i * 3.23 % (width - .3));
     const z = vipDeck.north + .30 + i * .82;
     const h = 5.8 + (i * 2.37 % 4.2);
-    if (!clearOfTownPavement(x, z, h * .43)) continue;
+    if (!clearOfTravelRoutes(x, z, h * .43)) continue;
     const trunk = prop(forest, tube, '#344044', x, h * .14, z, h * .13, h * .28, h * .13);
     const tree = new THREE.Mesh(spruce, leaves);
     tree.position.set(trunk.position.x, 0, z);

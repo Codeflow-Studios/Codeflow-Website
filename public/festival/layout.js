@@ -1,10 +1,10 @@
-import { backstageBar, backstageSolids, inBackstage, onBackstageGround, rearGate } from './backstage-layout.js';
-import { inParking, onParkingGround, parkingGate, parkingSolids } from './parking-layout.js';
-import { inVip, onVipGround, vipBar, vipFloorHeight, vipGate, vipRailCollision, vipStairs } from './vip-layout.js';
+import { backstageBar, backstagePassages, backstageSolids, inBackstage, onBackstageGround, rearGate } from './backstage-layout.js';
+import { inParking, onParkingGround, parkingGate, parkingLot, parkingPassages, parkingSolids } from './parking-layout.js';
+import { inVip, onVipGround, vipBar, vipFloorHeight, vipGate, vipLanding, vipRailCollision, vipStairs } from './vip-layout.js';
 import { barberFloorAt, barberGate, barberStairs, reachesBarberStairs } from './barber-layout.js';
-import { campingSolids, inCamping, onCampingGround } from './camping-layout.js';
+import { campingLane, campingSolids, inCamping, onCampingGround } from './camping-layout.js';
 import { merchCanopy, merchFixtures, merchStand } from './merch-layout.js';
-import { townBounds, townSolids } from './surroundings.js';
+import { clearOfParkPaths, clearOfTownPavement, townBounds, townSolids } from './surroundings.js';
 
 export const grounds = { minX: -51, maxX: 51, minZ: -43, maxZ: 43 };
 export const entrance = { x: -1.2, z: 26 };
@@ -66,6 +66,24 @@ export const paths = [
   { x: 1.65, z: 42, width: 5.2, depth: 2.8 },
 ];
 
+// Keep the full footprint of landscaping off the paved areas and the access lanes.
+const vegetationRoutes = [
+  ...paths.map(({ x, z, width, depth }) => ({
+    left: x - width / 2, right: x + width / 2, north: z - depth / 2, south: z + depth / 2,
+  })),
+  ...backstagePassages, ...parkingPassages, campingLane, vipLanding, vipStairs,
+  { left: parkingLot.left, right: parkingLot.right, north: 53.7, south: 58.2 },
+  { left: campingLane.left, right: campingLane.right, north: campingLane.south, south: campingLane.south + 8.5 },
+  { left: wheel.x - wheel.gap / 2, right: wheel.x + wheel.gap / 2, north: wheelFront, south: wheelFront + 2.8 },
+];
+
+export function clearOfTravelRoutes(x, z, radius = 0) {
+  const margin = radius + .34;
+  return clearOfTownPavement(x, z, margin) && clearOfParkPaths(x, z, margin) &&
+    !vegetationRoutes.some(({ left, right, north, south }) =>
+      x + margin > left && x - margin < right && z + margin > north && z - margin < south);
+}
+
 export const sideStands = [
   { x: -27, z: 29, width: 9, depth: 4, color: '#e9ac6e', label: 'FOOD' },
   merchStand,
@@ -125,7 +143,7 @@ export const trees = [
   [-39, -30, 6.3], [-42, -24, 7.5], [-35, -22, 5.7], [-29, -34, 6.6], [-27, -22, 4.8],
   [35, -28, 7.1], [41, -25, 5.6], [30, -35, 5.4], [23, -29, 6.1],
   [-45, 27, 5.8], [-39, 36, 6.8], [41, 27, 7.6], [44, 35, 5.9], [34, 36, 5.0],
-];
+].filter(([x, z, size]) => clearOfTravelRoutes(x, z, size * .41));
 
 export const bounds = (x, z, width, depth, top) => ({
   left: x - width / 2, right: x + width / 2, back: z - depth / 2, front: z + depth / 2, top,

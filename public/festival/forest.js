@@ -26,6 +26,7 @@ export function spruceCrown(THREE) {
     }
   }
   const geometry = new THREE.BufferGeometry();
+  geometry.name = 'Evergreen canopy';
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();

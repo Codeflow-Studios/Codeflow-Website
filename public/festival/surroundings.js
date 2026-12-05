@@ -51,6 +51,12 @@ export const onTownStreet = (x, z, margin = 0) =>
   streets.some(([cx, cz, w, d]) => within(x, z, cx, cz, w, d, margin));
 export const clearOfTownPavement = (x, z, radius = 0) => !onTownStreet(x, z, sidewalkWidth + radius);
 
+const parks = cityBlocks.filter(block => block.type === 'park');
+export const parkPaths = ({ x, z, w, d }) => [[x, z, w - .8, 1.55], [x, z, 1.55, d - .8]];
+const townParkPaths = parks.flatMap(parkPaths);
+export const clearOfParkPaths = (x, z, radius = 0) =>
+  !townParkPaths.some(([cx, cz, width, depth]) => within(x, z, cx, cz, width, depth, radius));
+
 export function developedGround(x, z, margin) {
   return !clearOfTownPavement(x, z, margin) ||
     cityBlocks.some(block => within(x, z, block.x, block.z, block.w, block.d, margin));
@@ -73,15 +79,17 @@ function buildingsOn(block) {
 export function parkFixtures({ x, z, w, d }) {
   const fountain = { x, z, radius: Math.min(w, d) * .145 };
   const benches = [-1, 1].map(side => ({ x: x + w * .26 * side, z: z + 1.75 * side, length: Math.min(w * .24, 2.2), side }));
-  const treeSize = Math.min(3.9, Math.min(w, d) * .34);
+  const treeSize = Math.min(3.9, Math.min(w, d) * .29);
   const trees = [-1, 1].flatMap(side => [-1, 1].map(row => ({
     x: x + side * w * .29, z: z + row * d * .31, side, row, size: treeSize,
-  }))).filter(tree => clearOfTownPavement(tree.x, tree.z, .55 + tree.size * .5));
+  }))).filter(tree => {
+    const radius = .8 + tree.size * .5;
+    return clearOfTownPavement(tree.x, tree.z, radius) && clearOfParkPaths(tree.x, tree.z, radius);
+  });
   const lights = [-1, 1].map(side => [x + w * .42 * side, z + 1.9]);
   return { fountain, benches, trees, lights };
 }
 
-const parks = cityBlocks.filter(block => block.type === 'park');
 const streetLights = streets.flatMap(([x, z, width, depth]) => {
   const horizontal = width > depth;
   const halfLength = (horizontal ? width : depth) / 2;
@@ -387,8 +395,9 @@ export function addSurroundings(THREE, scene, random) {
     const { x, z, w, d } = district;
     const { fountain: { radius }, benches, trees, lights } = parkFixtures(district);
     box('Parks and gardens', '#497668', x, .045, z, w, .09, d);
-    box('Park paths', '#928579', x, .10, z, w - .8, .07, 1.55);
-    box('Park paths', '#928579', x, .10, z, 1.55, .07, d - .8);
+    for (const [px, pz, width, depth] of parkPaths(district)) {
+      box('Park paths', '#928579', px, .10, pz, width, .07, depth);
+    }
     circle('Paving around fountains', '#9a8881', x, .11, z, radius * 2.85, .076, radius * 2.85);
     circle('Fountain stonework', '#9691a2', x, .31, z, radius * 2.2, .5, radius * 2.2);
     circle('Fountains', '#47849d', x, .59, z, radius * 1.85, .09, radius * 1.85);
@@ -403,7 +412,8 @@ export function addSurroundings(THREE, scene, random) {
       box('Park trees', '#4b413e', px, 1.1, pz, .32, 2.2, .32);
       part('Park foliage', crown, matte, row === side ? '#4b7f62' : '#507c72', px, 2.55, pz, size, size * 1.14, size);
       part('Park foliage', crown, matte, '#527d67', px - .53, 2.12, pz + .54, size * .72, size * .60, size * .72);
-      circle('Flowerbeds', '#74546c', x + side * w * .15, .16, pz, 1.55, .2, 1.25);
+      const flowerX = x + side * w * .15;
+      if (clearOfParkPaths(flowerX, pz, .82)) circle('Flowerbeds', '#74546c', flowerX, .16, pz, 1.55, .2, 1.25);
     }
   }
 
