@@ -1,4 +1,4 @@
-import {W,H,FLOOR,BODY_HALF_HEIGHT} from './engine.mjs';
+import {W,H,FLOOR,BODY_HALF_HEIGHT,LASER_WARNING_SECONDS} from './engine.mjs?v=rave-laser-1';
 import {ARTISTS,artistById} from './characters.mjs';
 import {animationState,animationPose} from './animation.mjs';
 import {BRAND} from './theme.mjs';
@@ -79,12 +79,24 @@ export class Renderer {
     c.fillStyle=color;c.font='bold 29px MotionControl';c.textAlign='center';c.fillText(p.kind==='shield'?'◇':p.kind==='mech'?'▣':p.kind==='boost'?'ϟ':'≋',0,9);
     c.font='10px MotionControl';c.fillText(p.kind==='mech'?'BASS MECH':p.kind==='boost'?'HYPE BOOST':p.kind==='board'?'RAVEBOARD':'SHIELD',0,52);c.restore();
   }
-  laser(o,t){
+  laser(o){
     const c=this.c;c.save();
     if(o.warn>0){
-      c.setLineDash([12,12]);this.line(0,o.y,W,o.y,'#ffb166aa',2);c.setLineDash([]);
-      c.fillStyle='#ffbc76';c.font='15px MotionControl';c.textAlign='center';c.fillText('LASER / MOVE!',W*.57,o.y-17);
-      this.polygon([[38,o.y-18],[62,o.y],[38,o.y+18]],'#fc7f3f');
+      const marker='#fff0a3';
+      const width=330,x=(W-width)/2,y=o.y<320?o.y+22:o.y-84;
+      this.line(0,o.y,W,o.y,'#170914',22);
+      c.setLineDash([30,18]);
+      this.line(0,o.y,W,o.y,marker,8);
+      c.setLineDash([]);
+      c.fillStyle='#170914';
+      c.fillRect(x,y,width,62);
+      c.strokeStyle=marker;c.lineWidth=3;
+      c.strokeRect(x,y,width,62);
+      c.fillStyle=marker;
+      c.fillRect(x,y+55,width*o.warn/LASER_WARNING_SECONDS,7);
+      c.font='42px MotionControl, sans-serif';c.textAlign='center';c.textBaseline='middle';
+      const seconds=(Math.ceil(o.warn*10)/10).toFixed(1);
+      c.fillText('LASER IN '+seconds+'s',W/2,y+26,width-26);
     }else{
       c.shadowColor='#ff4098';c.shadowBlur=25;this.line(0,o.y,W,o.y,'#fa2d824d',32);this.line(0,o.y,W,o.y,'#fa2d82',17);c.shadowBlur=0;this.line(0,o.y,W,o.y,'#fff2ee',5);
     }
@@ -168,7 +180,7 @@ export class Renderer {
     c.save();if(this.shake>0){c.translate((Math.random()-.5)*this.shake,(Math.random()-.5)*this.shake);this.shake=Math.max(0,this.shake-dt*35)}
     const offset=home?(this.reduced?0:t*35):run.distance*15;this.background(offset,home,held);
     if(!home){
-      for(const p of run.pickups)this.pickup(p,t);for(const o of run.obstacles)o.kind==='gate'?this.gate(o,t):o.kind==='laser'?this.laser(o,t):this.missile(o,t);for(const shot of run.projectiles)this.projectile(shot);
+      for(const p of run.pickups)this.pickup(p,t);for(const o of run.obstacles)o.kind==='gate'?this.gate(o,t):o.kind==='laser'?this.laser(o):this.missile(o,t);for(const shot of run.projectiles)this.projectile(shot);
       if(!paused)this.lastHeld=held;
       const state=paused&&this.motion?this.motion:animationState({over:run.phase==='over',hit:this.time<this.hitUntil,board:run.board>0||run.mech>0,held,grounded:run.y>=FLOOR-BODY_HALF_HEIGHT-1});
       if(state!==this.motion){this.motion=state;this.motionAt=this.time;}

@@ -1,9 +1,9 @@
 import {parseDropTimes,dropTimeLabel} from './drop-timings.mjs';
-import {createRun,step,pulse,challengeProgress,triggerMusicDrop} from './engine.mjs';
+import {createRun,step,pulse,challengeProgress,triggerMusicDrop} from './engine.mjs?v=rave-laser-1';
 import {ArcadeSound} from './sound.mjs';
 import {TRACKS} from './tracks.mjs';
 import {venueAt} from './backdrops.mjs';
-import {Renderer} from './renderer.mjs';
+import {Renderer} from './renderer.mjs?v=rave-laser-1';
 import {ARTISTS,artistById} from './characters.mjs';
 import {SAVE,readProfile} from './profile.mjs';
 

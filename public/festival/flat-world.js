@@ -5,6 +5,7 @@ import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paint
 import { createFlatArtistSprites, createFlatWalkerSprites } from './characters.js';
 import { makeFestivalSurfaceCanvas } from './terrain.js';
 import { festivalLights, puddles } from './ground-light.js';
+import { cityBlocks, streets } from './surroundings.js';
 import { dollLimbs } from './ragdoll.js';
 
 const { dark, purple, pink, yellow } = festivalLights;
@@ -89,6 +90,25 @@ export function createFlatWorld(container, paintball, service, security) {
     ctx.fillRect(0, 0, width, height);
     ctx.translate(width / 2 - centerX * scale, height / 2 - centerZ * scale);
     ctx.scale(scale, scale);
+    rectangle(centerX, centerZ, width / scale, height / scale, '#151c25');
+    for (const [x, z, roadWidth, roadDepth] of streets) {
+      rectangle(x, z, roadWidth + 2.4, roadDepth + 2.4, '#535064');
+      rectangle(x, z, roadWidth, roadDepth, '#34384c');
+    }
+    for (const { x, z, w, d, type } of cityBlocks) {
+      rectangle(x, z, w, d, type === 'park' ? '#284439' : '#3f394e');
+      if (type === 'park') {
+        rectangle(x, z, w - .8, 1.5, '#817266');
+        rectangle(x, z, 1.5, d - .8, '#817266');
+        disc(x, z, Math.min(w, d) * .145, '#568599');
+        for (const a of [-1, 1]) for (const b of [-1, 1]) disc(x + a * w * .29, z + b * d * .31, 1.35, '#4b6e5c');
+      } else {
+        const columns = Math.max(1, Math.floor(w / (type === 'houses' ? 7.3 : 10.1)));
+        for (let i = 0; i < columns; i++) {
+          rectangle(x + w * ((i + .5) / columns - .5), z, w / columns * .72, d * .62, '#70617e');
+        }
+      }
+    }
     ctx.fillStyle = grass;
     ctx.strokeStyle = purple;
     ctx.lineWidth = .27;

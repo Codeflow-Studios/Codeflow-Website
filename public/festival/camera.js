@@ -231,7 +231,7 @@ export function createCameraRig(THREE, container, reduceMotion) {
         }
         const narrow = camera.aspect < .9;
         const centerZ = narrow ? 8 : 11;
-        camera.position.set(0, narrow ? 125 : 88, centerZ + 53);
+        camera.position.set(0, narrow ? 158 : 94, centerZ + 53);
         camera.lookAt(0, 0, centerZ);
         return;
       }

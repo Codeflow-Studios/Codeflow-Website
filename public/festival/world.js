@@ -4,6 +4,8 @@ import { barSides, benches, drinkReady, festivalBar, hiddenAreaAt, lanterns, sid
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
 import { addSkyline } from './skyline.js';
+import { addNightSky } from './night-sky.js';
+import { addSurroundings, developedGround } from './surroundings.js';
 import { addGroundLight, festivalLights } from './ground-light.js';
 import { addStageArt } from './stage-art.js';
 import { addScenery } from './scenery.js';
@@ -63,6 +65,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(new THREE.Color(dark).lerp(new THREE.Color(purple), .29), .0084);
+  addNightSky(THREE, scene);
   const lilac = new THREE.Color(purple).lerp(new THREE.Color('#fff'), .48);
   scene.add(new THREE.HemisphereLight(lilac, purple, .80));
   const fill = new THREE.DirectionalLight(purple, .50);
@@ -282,6 +285,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   }
 
   addTerrain(THREE, scene);
+  addSurroundings(THREE, scene, seededRandom(726));
   const skyline = addSkyline(THREE, scene, seededRandom(916));
   const animateGroundLight = addGroundLight(THREE, scene);
 
@@ -318,6 +322,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     const size = 3.8 + random() * 9, variant = random();
     if (x > 3 && x < 42 && z < -43 && z > -72) continue;
     if (onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .43)) continue;
+    if (developedGround(x, z, size * .32)) continue;
     pine(x, z, size, variant);
   }
   for (let i = 0; i < 42; i++) {
@@ -326,6 +331,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     if (Math.abs(x) <= 50 && z > -43 && z < 43) continue;
     const size = 1 + random() * 3, variant = random() * tau;
     if (onBackstageGround(x, z) || onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .48)) continue;
+    if (developedGround(x, z, size * .45)) continue;
     prop(rock, '#3c4e52', x, .35, z, size, 1.2, 1.4, variant);
   }
 
@@ -785,6 +791,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   function frame(player, elapsed, time, marked, nearby) {
     rig.update(player, elapsed);
+    scene.fog.density = rig.overview ? .0065 : .0084;
     skyline.visible = !rig.overview;
     const areasChanged = setSecretAreas(player, rig.overview, time, elapsed, camera);
     const privatePosition = hiddenAreaAt(player.x, player.z, player.barberElevation);
