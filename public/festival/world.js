@@ -20,6 +20,7 @@ import { createFestivalAtmosphere } from './console-lighting.js';
 import { managerSeat, onBackstageGround } from './backstage-layout.js';
 import { addBackstage } from './backstage.js';
 import { onParkingGround, parkingGate, tourManagerAnchor } from './parking-layout.js';
+import { addLawnDetails } from './lawns.js';
 import { addParking } from './parking.js';
 import { addVip } from './vip.js';
 import { bookingAgent, onVipGround, vipDeck } from './vip-layout.js';
@@ -286,6 +287,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   addTerrain(THREE, scene);
   const animateTown = addSurroundings(THREE, scene, seededRandom(726));
+  addLawnDetails(THREE, scene);
   addSkyline(THREE, scene, seededRandom(916));
   const animateGroundLight = addGroundLight(THREE, scene);
 

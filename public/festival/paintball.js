@@ -6,6 +6,7 @@ import { barberFloorAt, barberPatient, hitsBarberDeck } from './barber-layout.js
 import { campingRoutes, hitGroupie } from './camping-layout.js';
 import { bookingAgent as agentPosition, hitsVipFloor, vipDeck, vipFloorHeight } from './vip-layout.js';
 import { townRoutes } from './town-routes.js';
+import { picnicLawns } from './lawns.js';
 
 const routes = [
   [[-4, 16], [4, 16], [4, 21], [-4, 21]],
@@ -124,6 +125,11 @@ export function createPaintball(onHit, reduceMotion = false, security) {
       walkerOnRoute(route, i + 37, null, 0, true),
       walkerOnRoute(route, i + 88, null, 2, true),
     ]),
+    ...picnicLawns.flatMap((picnic, index) => [1, 4].map((start, guest) => ({
+      ...walkerOnRoute(picnic.route, 124 + index * 2 + guest, null, start, picnic.town),
+      picnic,
+      lawnPause: 0,
+    }))),
   ];
   const canWalkHere = (walker, x, z) => hiddenAreaAt(x, z) === walker.area &&
     (!walker.town || inTown(x, z)) && canWalk(x, z, walker.area !== null);
@@ -223,7 +229,8 @@ export function createPaintball(onHit, reduceMotion = false, security) {
         ? Math.min(1, walker.fall + dt / fallDuration)
         : Math.max(0, walker.fall - dt / riseDuration);
       if (!walker.downed && walker.fall === 0) walker.doll = null;
-      walker.walking = !walker.downed && walker.fall === 0 && walker.react === 0;
+      if (walker.lawnPause > 0) walker.lawnPause = Math.max(0, walker.lawnPause - dt);
+      walker.walking = !walker.downed && walker.fall === 0 && walker.react === 0 && !walker.lawnPause;
       if (!walker.walking) continue;
       const [destX, destZ] = walker.route[walker.stop];
       const dx = destX - walker.x, dz = destZ - walker.z;
@@ -238,6 +245,13 @@ export function createPaintball(onHit, reduceMotion = false, security) {
         walker.z = nextZ;
       }
       if (distance <= step || walker.x !== nextX || walker.z !== nextZ) {
+        if (walker.picnic && distance <= step && walker.x === destX && walker.z === destZ &&
+          (walker.stop === 0 || walker.stop === walker.route.length - 1)) {
+          const { x, z } = walker.picnic;
+          walker.heading = Math.atan2(x - walker.x, z - walker.z);
+          walker.lawnPause = 2.4 + (walker.phase % 3) * .65;
+          walker.walking = false;
+        }
         walker.stop = (walker.stop + 1) % walker.route.length;
       }
     }

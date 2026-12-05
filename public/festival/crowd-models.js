@@ -270,6 +270,13 @@ export function createCrowd(THREE, scene, actors, outfits, skinTones, reduceMoti
           shoulders[k].rotation.set(-sign * gait - reaction * .38, 0, sign * (.15 + reaction * 1.3));
           elbows[k].rotation.set(-.33 - reaction * .67, 0, 0);
         }
+        if (actor.lawnPause > 0 && !actor.downed && !reaction) {
+          const gesture = reduceMotion ? .2 : .35 + .35 * Math.sin(beat);
+          chest.rotation.set(.04, .13 * gesture, 0);
+          head.rotation.set(.09 + .13 * gesture, .24 * step, 0);
+          shoulders[0].rotation.x = -.21 - .67 * gesture;
+          elbows[0].rotation.x = -.35 - .69 * gesture;
+        }
         if (actor.musician && hat === 'guitar') {
           shoulders[0].rotation.set(-.43, 0, -.40);
           shoulders[1].rotation.set(-.51, 0, .34);

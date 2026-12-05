@@ -412,8 +412,6 @@ export function addSurroundings(THREE, scene, random) {
       box('Park trees', '#4b413e', px, 1.1, pz, .32, 2.2, .32);
       part('Park foliage', crown, matte, row === side ? '#4b7f62' : '#507c72', px, 2.55, pz, size, size * 1.14, size);
       part('Park foliage', crown, matte, '#527d67', px - .53, 2.12, pz + .54, size * .72, size * .60, size * .72);
-      const flowerX = x + side * w * .15;
-      if (clearOfParkPaths(flowerX, pz, .82)) circle('Flowerbeds', '#74546c', flowerX, .16, pz, 1.55, .2, 1.25);
     }
   }
 

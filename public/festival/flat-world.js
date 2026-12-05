@@ -7,6 +7,7 @@ import { makeFestivalSurfaceCanvas } from './terrain.js';
 import { festivalLights, puddles } from './ground-light.js';
 import { cityBlocks, parkFixtures, sidewalkWidth, streets, townBounds, townBuildings, townCrossings, townFurniture } from './surroundings.js';
 import { dollLimbs } from './ragdoll.js';
+import { flowerPatches, picnicLawns } from './lawns.js';
 
 const { dark, purple, pink, yellow } = festivalLights;
 const cityParkFixtures = new Map(cityBlocks.filter(block => block.type === 'park').map(block => [block, parkFixtures(block)]));
@@ -135,6 +136,21 @@ export function createFlatWorld(container, paintball, service, security) {
       ctx.beginPath();
       ctx.roundRect(path.x-path.width/2,path.z-path.depth/2,path.width,path.depth,Math.min(1.3,path.width/4,path.depth/4));
       ctx.fill();
+    }
+    const lawnInView = ({ x, z }) => Math.abs(x - centerX) < width / scale / 2 + 2 &&
+      Math.abs(z - centerZ) < height / scale / 2 + 2;
+    for (const patch of flowerPatches) {
+      if (!lawnInView(patch)) continue;
+      disc(patch.x, patch.z, patch.radius, '#46694e');
+      for (const flower of patch.flowers) disc(flower.x, flower.z, .14, flower.color);
+    }
+    for (const picnic of picnicLawns) {
+      if (!lawnInView(picnic)) continue;
+      const { x, z, color } = picnic;
+      rectangle(x, z, 2.18, 1.53, color);
+      for (const stripe of [-.61, -.49, .49, .61]) rectangle(x, z + stripe, 2.13, .07, '#ebd4b8');
+      rectangle(x + .59, z, .39, .29, '#dfb180');
+      disc(x - .66, z, .12, '#ffd296');
     }
     for (const pool of puddles) {
       ctx.save();

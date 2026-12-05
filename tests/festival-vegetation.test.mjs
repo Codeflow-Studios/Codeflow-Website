@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from '../public/festival/vendor/three.module.min.js';
-import { clearOfTravelRoutes } from '../public/festival/layout.js';
+import { canWalkBetween, clearOfTravelRoutes, inTown } from '../public/festival/layout.js';
+import { addLawnDetails, flowerPatches, picnicLawns } from '../public/festival/lawns.js';
+import { createPaintball } from '../public/festival/paintball.js';
 import { addScenery } from '../public/festival/scenery.js';
 import { addSurroundings } from '../public/festival/surroundings.js';
 
@@ -47,4 +49,53 @@ test('rendered deciduous and park canopies stay off roads and paths', () => {
     }
   });
   for (const [label, count] of labels) assert.ok(count > 0, label + ' must still render');
+});
+
+test('flowers and plants fill festival lawns and town parks without covering travel routes', () => {
+  const scene = new THREE.Scene();
+  addLawnDetails(THREE, scene);
+  scene.updateMatrixWorld(true);
+  assert.ok(flowerPatches.filter(patch => inTown(patch.x, patch.z)).length >= 24);
+  assert.ok(flowerPatches.filter(patch => !inTown(patch.x, patch.z)).length >= 12);
+  assert.equal(scene.getObjectByName('Wildflowers').count, flowerPatches.length * 14);
+  assert.equal(scene.getObjectByName('Picnic blankets').count, picnicLawns.length);
+
+  const matrix = new THREE.Matrix4();
+  const footprint = new THREE.Box3();
+  const center = new THREE.Vector3();
+  scene.traverse(mesh => {
+    if (!mesh.isInstancedMesh) return;
+    mesh.geometry.computeBoundingBox();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      footprint.copy(mesh.geometry.boundingBox).applyMatrix4(matrix.premultiply(mesh.matrixWorld));
+      footprint.getCenter(center);
+      const radius = Math.max(footprint.max.x - center.x, footprint.max.z - center.z);
+      assert.ok(clearOfTravelRoutes(center.x, center.z, radius), mesh.name + ' crosses a route');
+    }
+  });
+});
+
+test('picnic visitors move, stop to gather, and leave again across clear grass', () => {
+  const game = createPaintball(() => {});
+  const visitors = game.walkers.filter(walker => walker.picnic);
+  assert.equal(visitors.length, picnicLawns.length * 2);
+  const point = ([x, z]) => ({ x, z });
+  for (const { route } of picnicLawns) {
+    route.forEach(([x, z], i) => {
+      assert.ok(canWalkBetween({ x, z }, point(route[(i + 1) % route.length]), false));
+    });
+  }
+  const paused = new Set(), resumed = new Set();
+  for (let frame = 0; frame < 60 * 35; frame++) {
+    game.update({}, 1 / 60, false, 0);
+    for (const actor of visitors) {
+      assert.ok(clearOfTravelRoutes(actor.x, actor.z, .32));
+      if (actor.lawnPause > 0) {
+        assert.equal(actor.walking, false);
+        paused.add(actor);
+      } else if (actor.walking && paused.has(actor)) resumed.add(actor);
+    }
+  }
+  assert.equal(resumed.size, visitors.length);
 });
