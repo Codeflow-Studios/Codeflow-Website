@@ -4,10 +4,10 @@ export function addSkyline(THREE, scene, random) {
   scene.add(skyline);
 
   const city = [
-    { z: 148, x: -124, light: '#25263e', shadow: '#1b1b31',
-      heights: [17, 26, 22, 38, 34, 20, 28, 43, 40, 25, 30, 48, 23, 36, 20, 32, 29, 15, 25, 18, 30, 14] },
-    { z: 124, x: -100, light: '#1c2034', shadow: '#121527',
-      heights: [16, 20, 31, 24, 35, 21, 28, 39, 29, 36, 47, 29, 33, 25, 37, 22, 26, 18, 24, 15] },
+    { z: 185, x: -187, light: '#25263e', shadow: '#1b1b31',
+      heights: [17, 26, 22, 38, 34, 20, 28, 43, 40, 25, 30, 48, 23, 36, 20, 32, 29, 15, 25, 18, 30, 14, 32, 27, 35, 20, 28, 40, 21, 19, 28, 35, 22, 31] },
+    { z: 150, x: -165, light: '#1c2034', shadow: '#121527',
+      heights: [16, 20, 31, 24, 35, 21, 28, 39, 29, 36, 47, 29, 33, 25, 37, 22, 26, 18, 24, 15, 19, 38, 32, 28, 45, 37, 22, 20, 34, 20] },
   ];
   const solids = [], lamps = [];
   const windowTints = ['#74616f', '#4b5571', '#82705e', '#506271'];
@@ -49,15 +49,21 @@ export function addSkyline(THREE, scene, random) {
   }
 
   for (const [name, parts] of [['Buildings', solids], ['City windows', lamps]]) {
-    const mesh = new THREE.InstancedMesh(cube, material, parts.length);
+    const mesh = new THREE.InstancedMesh(cube, material, parts.length * 4);
     mesh.name = name;
-    parts.forEach(([x, y, z, sx, sy, sz, tint], index) => {
-      pose.position.set(x, y, z);
-      pose.scale.set(sx, sy, sz);
-      pose.updateMatrix();
-      mesh.setMatrixAt(index, pose.matrix);
-      mesh.setColorAt(index, color.set(tint));
-    });
+    for (let side = 0; side < 4; side++) {
+      const yaw = side * Math.PI / 2;
+      const sin = Math.sin(yaw), cos = Math.cos(yaw);
+      const height = [1, .83, 1.15, .95][side];
+      pose.rotation.y = yaw;
+      parts.forEach(([x, y, z, sx, sy, sz, tint], index) => {
+        pose.position.set(x * cos + z * sin, y * height, z * cos - x * sin);
+        pose.scale.set(sx, sy * height, sz);
+        pose.updateMatrix();
+        mesh.setMatrixAt(side * parts.length + index, pose.matrix);
+        mesh.setColorAt(side * parts.length + index, color.set(tint));
+      });
+    }
     skyline.add(mesh);
   }
   return skyline;

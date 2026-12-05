@@ -1,11 +1,11 @@
-import { barServingTime, barSides, benches, drinkAnimationTime, drinkLift, drinkPickupTime, festivalBar, grounds, lanterns, paths, sideStands, stagePad, trees, venues } from './layout.js';
+import { barServingTime, barSides, benches, drinkAnimationTime, drinkLift, drinkPickupTime, festivalBar, festivalFences, grounds, inTown, lanterns, paths, sideStands, stagePad, trees, venues } from './layout.js';
 import { merchCanopy, merchFoot, merchNeonPower, merchStand } from './merch-layout.js';
 import { drawMarquee } from './stage-murals.js';
 import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
 import { createFlatArtistSprites, createFlatWalkerSprites } from './characters.js';
 import { makeFestivalSurfaceCanvas } from './terrain.js';
 import { festivalLights, puddles } from './ground-light.js';
-import { cityBlocks, streets } from './surroundings.js';
+import { cityBlocks, streets, townBounds, townBuildings } from './surroundings.js';
 import { dollLimbs } from './ragdoll.js';
 
 const { dark, purple, pink, yellow } = festivalLights;
@@ -21,6 +21,7 @@ export function createFlatWorld(container, paintball, service, security) {
   let scale = 1;
   let centerX = 0;
   let centerZ = 0;
+  let firstFrame = true;
   let ratio = 1;
   const covers = venues.map(venue => drawMarquee(venue.id));
   const artists = createFlatArtistSprites();
@@ -81,10 +82,15 @@ export function createFlatWorld(container, paintball, service, security) {
     ctx.restore();
   }
 
-  function frame(player, _elapsed, time, marked, nearby) {
+  function frame(player, elapsed, time, marked, nearby) {
     const compact = width < height;
-    centerX = player.x * (compact ? .92 : .29);
-    centerZ = compact ? player.z - 7 : player.z * .19 - 2;
+    const town = inTown(player.x, player.z);
+    const targetX = player.x * (town ? 1 : compact ? .92 : .29);
+    const targetZ = compact ? player.z - 7 : town ? player.z : player.z * .19 - 2;
+    const follow = firstFrame ? 1 : 1 - Math.exp(-elapsed * 10);
+    centerX += (targetX - centerX) * follow;
+    centerZ += (targetZ - centerZ) * follow;
+    firstFrame = false;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = dark;
     ctx.fillRect(0, 0, width, height);
@@ -102,20 +108,18 @@ export function createFlatWorld(container, paintball, service, security) {
         rectangle(x, z, 1.5, d - .8, '#817266');
         disc(x, z, Math.min(w, d) * .145, '#568599');
         for (const a of [-1, 1]) for (const b of [-1, 1]) disc(x + a * w * .29, z + b * d * .31, 1.35, '#4b6e5c');
-      } else {
-        const columns = Math.max(1, Math.floor(w / (type === 'houses' ? 7.3 : 10.1)));
-        for (let i = 0; i < columns; i++) {
-          rectangle(x + w * ((i + .5) / columns - .5), z, w / columns * .72, d * .62, '#70617e');
-        }
       }
     }
+    for (const { x, z, width, depth } of townBuildings) rectangle(x, z, width, depth, '#70617e');
+    for (const edge of [townBounds.minX, townBounds.maxX]) rectangle(edge, 0, 1, 261, '#797589');
+    for (const edge of [townBounds.minZ, townBounds.maxZ]) rectangle(0, edge, 261, 1, '#797589');
     ctx.fillStyle = grass;
-    ctx.strokeStyle = purple;
-    ctx.lineWidth = .27;
     ctx.beginPath();
     ctx.roundRect(grounds.minX, grounds.minZ, grounds.maxX - grounds.minX, grounds.maxZ - grounds.minZ, 1);
     ctx.fill();
-    ctx.stroke();
+    for (const [x, z, endX, endZ] of festivalFences) {
+      rectangle((x + endX) / 2, (z + endZ) / 2, Math.abs(x - endX) + .27, Math.abs(z - endZ) + .27, purple);
+    }
     for (const path of paths) {
       ctx.fillStyle = gravel;
       ctx.beginPath();

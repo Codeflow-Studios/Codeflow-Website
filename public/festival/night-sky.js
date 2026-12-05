@@ -56,6 +56,7 @@ export function addNightSky(THREE, scene) {
         sky += (violet + vec3(.026, .035, .065)) * .62 * (1. - smoothstep(.018, .105, moon));
         vec3 moonlight = mix(vec3(.63, .57, .81), vec3(.83, .78, .96), noise(ray.xz * 250.));
         sky = mix(sky, moonlight, 1. - smoothstep(.016, .018, moon));
+        sky = mix(mix(midnight, violet, .29), sky, smoothstep(-.075, .018, ray.y));
         gl_FragColor = vec4(sky, 1.);
       }`,
   });

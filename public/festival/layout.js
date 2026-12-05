@@ -1,12 +1,20 @@
-import { backstageBar, backstageSolids, inBackstage, onBackstageGround } from './backstage-layout.js';
-import { inParking, onParkingGround, parkingSolids } from './parking-layout.js';
-import { inVip, onVipGround, vipBar, vipFloorHeight, vipRailCollision } from './vip-layout.js';
+import { backstageBar, backstageSolids, inBackstage, onBackstageGround, rearGate } from './backstage-layout.js';
+import { inParking, onParkingGround, parkingGate, parkingSolids } from './parking-layout.js';
+import { inVip, onVipGround, vipBar, vipFloorHeight, vipGate, vipRailCollision, vipStairs } from './vip-layout.js';
 import { barberFloorAt, barberGate, barberStairs, reachesBarberStairs } from './barber-layout.js';
 import { campingSolids, inCamping, onCampingGround } from './camping-layout.js';
 import { merchCanopy, merchFixtures, merchStand } from './merch-layout.js';
+import { townBounds, townSolids } from './surroundings.js';
 
 export const grounds = { minX: -51, maxX: 51, minZ: -43, maxZ: 43 };
 export const entrance = { x: -1.2, z: 26 };
+export const mainGate = { left: parkingGate.right, right: 5, z: grounds.maxZ };
+export const festivalFences = [
+  [-51, -43, rearGate.left, -43, 15], [rearGate.right, -43, 51, -43, 10],
+  [51, -43, 51, 43, 22], [-51, -43, -51, vipGate.north, 21], [-51, vipGate.south, -51, 43, 1],
+  [-51, 43, parkingGate.left, 43, 12], [mainGate.right, 43, 51, 43, 12],
+  [vipStairs.right, vipGate.north, -51, vipGate.north, 2],
+];
 export const wheel = { x: -33, z: -17.8, width: 17.6, depth: 6.4, gap: 3 };
 const wheelFront = wheel.z + wheel.depth / 2;
 export const wheelExit = { x: wheel.x, z: wheelFront + 1.8 };
@@ -55,6 +63,7 @@ export const paths = [
   { x: -10, z: 27, width: 18, depth: 3.1 },
   { x: 9, z: 28, width: 18, depth: 3.1 },
   { x: -8, z: 38.5, width: 16, depth: 4 },
+  { x: 1.65, z: 42, width: 5.2, depth: 2.8 },
 ];
 
 export const sideStands = [
@@ -138,10 +147,13 @@ export const solids = [
   ...lanterns.map(([x, z]) => bounds(x, z, 0.65, 0.65, 5.74)),
   ...trees.map(([x, z, size]) => bounds(x, z, size * .21, size * .21, size)),
   bounds(-6, 41, 1.25, 1.25, 4.88), bounds(6, 41, 1.25, 1.25, 4.88),
+  ...festivalFences.map(([x, z, endX, endZ]) =>
+    bounds((x + endX) / 2, (z + endZ) / 2, Math.abs(endX - x) + .18, Math.abs(endZ - z) + .18, 1.83)),
   ...backstageSolids,
   ...parkingSolids,
   ...campingSolids,
   ...vipRailCollision,
+  ...townSolids,
 ];
 
 export function playerFloorHeight(player) {
@@ -188,8 +200,20 @@ const insideFestival = (x, z) => x > grounds.minX + walkRadius && x < grounds.ma
 const onHiddenGround = (x, z) => onBackstageGround(x, z) || onParkingGround(x, z) ||
   onVipGround(x, z) || onCampingGround(x, z);
 
+export function inTown(x, z) {
+  const outside = x < grounds.minX || x > grounds.maxX || z < grounds.minZ || z > grounds.maxZ;
+  return outside && !onHiddenGround(x, z) &&
+    x > townBounds.minX && x < townBounds.maxX && z > townBounds.minZ && z < townBounds.maxZ;
+}
+
+function onWalkableGround(x, z, allowHiddenAreas) {
+  if (insideFestival(x, z) || inTown(x, z)) return true;
+  if (allowHiddenAreas && onHiddenGround(x, z)) return true;
+  return z >= mainGate.z - walkRadius && z <= mainGate.z && x > mainGate.left && x < mainGate.right;
+}
+
 export function canWalk(x, z, allowHiddenAreas = false) {
-  if (!insideFestival(x, z) && (!allowHiddenAreas || !onHiddenGround(x, z))) return false;
+  if (!onWalkableGround(x, z, allowHiddenAreas)) return false;
   return !solids.some(solid => {
     if (solid === merchRoof) return false;
     if (solid === wheelFootprint && allowHiddenAreas &&
@@ -224,11 +248,10 @@ export function canWalkBetween(from, to, allowHiddenAreas) {
   }
   if (walkObstacles.some(crosses) || (allowHiddenAreas ? wheelObstaclesWithOpening.some(crosses) : crosses(wheelObstacle))) return false;
   if (insideFestival(from.x, from.z) && insideFestival(to.x, to.z)) return true;
-  if (!allowHiddenAreas) return false;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .30));
   for (let i = 0; i <= steps; i++) {
     const x = from.x + dx * i / steps, z = from.z + dz * i / steps;
-    if (!insideFestival(x, z) && !onHiddenGround(x, z)) return false;
+    if (!onWalkableGround(x, z, allowHiddenAreas)) return false;
   }
   return true;
 }

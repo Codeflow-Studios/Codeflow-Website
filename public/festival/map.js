@@ -1,129 +1,137 @@
-import { canWalk, festivalBar, grounds, hiddenAreaAt, paths, sideStands, venues } from './layout.js';
+import { canWalk, canWalkBetween, festivalBar, grounds, hiddenAreaAt, inTown, mainGate, paths, sideStands, venues } from './layout.js';
+import { cityBlocks, streets, townBounds, townBuildings } from './surroundings.js';
 
-const step = 2;
-const gridX = Math.ceil((grounds.maxX - grounds.minX) / step);
-const gridZ = Math.ceil((grounds.maxZ - grounds.minZ) / step);
-const startX = grounds.minX + step / 2;
-const startZ = grounds.minZ + step / 2;
-const cells = Array.from({ length: gridX * gridZ }, (_, index) => ({
-  x: startX + (index % gridX) * step,
-  z: startZ + Math.floor(index / gridX) * step,
-}));
-const walkable = cells.map(({ x, z }) => canWalk(x, z));
-const links = cells.map((cell, index) => {
-  const column = index % gridX;
-  return [
-    column ? index - 1 : -1,
-    column < gridX - 1 ? index + 1 : -1,
-    index - gridX,
-    index + gridX,
-  ].filter(neighbor => {
-    if (!walkable[neighbor]) return false;
-    const next = cells[neighbor];
-    return canWalk((cell.x + next.x) / 2, (cell.z + next.z) / 2);
-  });
-});
+function createNavigation(bounds, step) {
+  const columns = Math.ceil((bounds.maxX - bounds.minX) / step);
+  const rows = Math.ceil((bounds.maxZ - bounds.minZ) / step);
+  const startX = bounds.minX + step / 2;
+  const startZ = bounds.minZ + step / 2;
+  const cells = Array.from({ length: columns * rows }, (_, i) => ({
+    x: startX + i % columns * step,
+    z: startZ + Math.floor(i / columns) * step,
+  }));
+  const walkable = cells.map(({ x, z }) => canWalk(x, z));
+  const directions = new Int32Array(cells.length);
+  let destination, lastX, lastZ;
+  let way = [];
 
-function closestCell(x, z) {
-  const column = Math.round((x - startX) / step);
-  const row = Math.round((z - startZ) / step);
-  let result;
-  let best = Infinity;
-  for (let r = Math.max(0, row - 2); r <= Math.min(gridZ - 1, row + 2); r++) {
-    for (let c = Math.max(0, column - 2); c <= Math.min(gridX - 1, column + 2); c++) {
-      const index = r * gridX + c;
-      if (!walkable[index]) continue;
-      const position = cells[index];
-      const distance = (position.x - x) ** 2 + (position.z - z) ** 2;
-      if (distance < best) {
-        best = distance;
-        result = index;
+  function closestCell(x, z) {
+    const column = Math.round((x - startX) / step);
+    const row = Math.round((z - startZ) / step);
+    let result = -1;
+    let best = Infinity;
+    for (let r = Math.max(0, row - 2); r <= Math.min(rows - 1, row + 2); r++) {
+      for (let c = Math.max(0, column - 2); c <= Math.min(columns - 1, column + 2); c++) {
+        const index = r * columns + c;
+        if (!walkable[index]) continue;
+        const position = cells[index];
+        const distance = (position.x - x) ** 2 + (position.z - z) ** 2;
+        if (distance < best && canWalkBetween({ x, z }, position)) {
+          best = distance;
+          result = index;
+        }
+      }
+    }
+    return result;
+  }
+
+  function aimAt(goal) {
+    const end = closestCell(goal.doorX, goal.doorZ);
+    directions.fill(-1);
+    if (end < 0) return;
+    directions[end] = end;
+    const queue = [end];
+    for (let i = 0; i < queue.length; i++) {
+      const current = queue[i], column = current % columns;
+      const adjacent = [column ? current - 1 : -1, column < columns - 1 ? current + 1 : -1, current - columns, current + columns];
+      for (const neighbor of adjacent) {
+        if (!walkable[neighbor] || directions[neighbor] >= 0 || !canWalkBetween(cells[current], cells[neighbor])) continue;
+        directions[neighbor] = current;
+        queue.push(neighbor);
       }
     }
   }
-  return result;
+
+  return (player, goal) => {
+    if (goal === destination && player.x === lastX && player.z === lastZ) return way;
+    if (goal !== destination) {
+      destination = goal;
+      aimAt(goal);
+    }
+    lastX = player.x;
+    lastZ = player.z;
+    way = [];
+    for (let index = closestCell(player.x, player.z); directions[index] >= 0; index = directions[index]) {
+      way.push(cells[index]);
+      if (directions[index] === index) break;
+    }
+    return way;
+  };
 }
 
-function route(start, goal) {
-  if (start === undefined || goal === undefined) return [];
-  const previous = new Int32Array(cells.length).fill(-1);
-  const queue = [start];
-  previous[start] = start;
-  for (let i = 0; i < queue.length; i++) {
-    const item = queue[i];
-    if (item === goal) {
-      const traced = [cells[item]];
-      for (let index = item; index !== start;) {
-        index = previous[index];
-        traced.push(cells[index]);
-      }
-      return traced.reverse();
-    }
-    for (const neighbor of links[item]) {
-      if (previous[neighbor] !== -1) continue;
-      previous[neighbor] = item;
-      queue.push(neighbor);
-    }
+function projectMap(width, height, bounds, town) {
+  const spanX = bounds.maxX - bounds.minX, spanZ = bounds.maxZ - bounds.minZ;
+  const scale = Math.min((width - 36) / spanX, (height - 27) / spanZ);
+  const left = (width - spanX * scale) / 2, top = (height - spanZ * scale) / 2;
+  const xAt = x => left + (x - bounds.minX) * scale;
+  const zAt = z => top + (z - bounds.minZ) * scale;
+  const terrain = Object.assign(document.createElement('canvas'), { width, height });
+  const ctx = terrain.getContext('2d');
+  const rectangle = (x, z, w, d) => ctx.fillRect(xAt(x - w / 2), zAt(z - d / 2), w * scale, d * scale);
+  ctx.fillStyle = '#151e20';
+  ctx.fillRect(0, 0, width, height);
+  if (town) {
+    ctx.fillStyle = '#26333b';
+    ctx.fillRect(left, top, spanX * scale, spanZ * scale);
+    ctx.fillStyle = '#626773';
+    for (const street of streets) rectangle(...street);
+    ctx.fillStyle = '#497668';
+    for (const { x, z, w, d, type } of cityBlocks) if (type === 'park') rectangle(x, z, w, d);
+    ctx.fillStyle = '#8d7f91';
+    for (const { x, z, width, depth } of townBuildings) rectangle(x, z, width, depth);
   }
-  return [];
+  ctx.fillStyle = '#263433';
+  ctx.strokeStyle = '#55635c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(xAt(grounds.minX), zAt(grounds.minZ), (grounds.maxX - grounds.minX) * scale,
+    (grounds.maxZ - grounds.minZ) * scale, town ? 3 : 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#5b5650';
+  for (const { x, z, width, depth } of paths) rectangle(x, z, width, depth);
+  ctx.fillStyle = '#8f8170';
+  for (const { x, z, width, depth } of sideStands) rectangle(x, z, width, depth);
+  ctx.fillStyle = '#90a99f';
+  rectangle(festivalBar.x, festivalBar.z, festivalBar.width, festivalBar.depth);
+  for (const zone of venues) {
+    ctx.strokeStyle = zone.color;
+    ctx.fillStyle = zone.color + '33';
+    ctx.beginPath();
+    ctx.roundRect(xAt(zone.x - zone.width / 2), zAt(zone.z - zone.depth / 2), zone.width * scale, zone.depth * scale, 4);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#f1ef9a';
+  rectangle((mainGate.left + mainGate.right) / 2, mainGate.z, 7.6, town ? 3.2 : 1.8);
+  return { terrain, xAt, zAt };
 }
 
 export function createMap(canvas) {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
-  const spanX = grounds.maxX - grounds.minX;
-  const spanZ = grounds.maxZ - grounds.minZ;
-  const scale = Math.min((width - 36) / spanX, (height - 27) / spanZ);
-  const left = (width - spanX * scale) / 2;
-  const top = (height - spanZ * scale) / 2;
-  const xAt = x => left + (x - grounds.minX) * scale;
-  const zAt = z => top + (z - grounds.minZ) * scale;
-  const terrain = Object.assign(document.createElement('canvas'), { width, height });
-  const ink = terrain.getContext('2d');
-  ink.fillStyle = '#151e20';
-  ink.fillRect(0, 0, width, height);
-  ink.fillStyle = '#263433';
-  ink.strokeStyle = '#55635c';
-  ink.lineWidth = 2;
-  ink.beginPath();
-  ink.roundRect(left, top, spanX * scale, spanZ * scale, 8);
-  ink.fill();
-  ink.stroke();
-  ink.fillStyle = '#5b5650';
-  for (const path of paths) {
-    ink.fillRect(xAt(path.x - path.width / 2), zAt(path.z - path.depth / 2), path.width * scale, path.depth * scale);
-  }
-  for (const stand of sideStands) {
-    ink.fillStyle = '#8f8170';
-    ink.fillRect(xAt(stand.x - stand.width / 2), zAt(stand.z - stand.depth / 2), stand.width * scale, stand.depth * scale);
-  }
-  const bar = festivalBar;
-  ink.fillStyle = '#90a99f';
-  ink.fillRect(xAt(bar.x - bar.width / 2), zAt(bar.z - bar.depth / 2), bar.width * scale, bar.depth * scale);
-  for (const zone of venues) {
-    const left = xAt(zone.x - zone.width / 2);
-    const top = zAt(zone.z - zone.depth / 2);
-    ink.strokeStyle = zone.color;
-    ink.fillStyle = zone.color + '33';
-    ink.beginPath();
-    ink.roundRect(left, top, zone.width * scale, zone.depth * scale, 4);
-    ink.fill();
-    ink.stroke();
-  }
-
-  let from;
-  let to;
-  let way = [];
+  const festival = projectMap(width, height, grounds, false);
+  const streetsView = projectMap(width, height, townBounds, true);
+  let festivalRoutes, townRoutes;
   return (player, marked, visited) => {
+    const town = inTown(player.x, player.z);
+    const { terrain, xAt, zAt } = town ? streetsView : festival;
     ctx.drawImage(terrain, 0, 0);
     const hiddenPlayer = hiddenAreaAt(player.x, player.z, player.barberElevation);
     if (marked && !hiddenPlayer) {
-      const start = closestCell(player.x, player.z);
-      if (start !== from || marked !== to) {
-        from = start;
-        to = marked;
-        way = route(start, closestCell(marked.doorX, marked.doorZ));
-      }
+      const route = town ? (townRoutes ??= createNavigation(townBounds, 2.5)) :
+        (festivalRoutes ??= createNavigation(grounds, 2));
+      const way = route(player, marked);
       if (way.length) {
         ctx.beginPath();
         ctx.moveTo(xAt(player.x), zAt(player.z));
@@ -141,9 +149,9 @@ export function createMap(canvas) {
       ctx.save();
       ctx.translate(xAt(zone.x), zAt(zone.z));
       ctx.rotate(Math.PI / 4);
-      const w = zone === marked ? 13 : 10;
+      const size = zone === marked ? 13 : 10;
       ctx.fillStyle = zone.color;
-      ctx.fillRect(-w / 2, -w / 2, w, w);
+      ctx.fillRect(-size / 2, -size / 2, size, size);
       if (visited.has(zone.id)) {
         ctx.fillStyle = '#243032';
         ctx.fillRect(-2, -2, 4, 4);

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { barSides, benches, drinkReady, festivalBar, hiddenAreaAt, lanterns, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
+import { barSides, benches, drinkReady, festivalBar, festivalFences, hiddenAreaAt, lanterns, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
@@ -17,12 +17,12 @@ import { paintballHover } from './paintball.js';
 import { addPaintballEffects } from './paintball-visuals.js';
 import { createPerformer } from './performer-model.js';
 import { createFestivalAtmosphere } from './console-lighting.js';
-import { managerSeat, onBackstageGround, rearGate } from './backstage-layout.js';
+import { managerSeat, onBackstageGround } from './backstage-layout.js';
 import { addBackstage } from './backstage.js';
 import { onParkingGround, parkingGate, tourManagerAnchor } from './parking-layout.js';
 import { addParking } from './parking.js';
 import { addVip } from './vip.js';
-import { bookingAgent, onVipGround, vipDeck, vipGate } from './vip-layout.js';
+import { bookingAgent, onVipGround, vipDeck } from './vip-layout.js';
 import { barberChair, barberDeck, barberGate } from './barber-layout.js';
 import { groupieTent } from './camping-layout.js';
 import { addBarberTent } from './barber.js';
@@ -286,7 +286,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   addTerrain(THREE, scene);
   addSurroundings(THREE, scene, seededRandom(726));
-  const skyline = addSkyline(THREE, scene, seededRandom(916));
+  addSkyline(THREE, scene, seededRandom(916));
   const animateGroundLight = addGroundLight(THREE, scene);
 
   function strip(x, z, width, depth, color, light = true) {
@@ -347,15 +347,11 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     beam('#44565b', startX, .49, startZ, endX, .49, endZ, .09);
   }
 
-  railing(-51, -43, rearGate.left, -43, '#65797b', 15);
-  railing(rearGate.right, -43, 51, -43, '#65797b', 10);
-  railing(51, -43, 51, 43, '#65797b', 22);
-  railing(-51, -43, -51, vipGate.north, '#65797b', 21);
-  railing(-51, vipGate.south, -51, 43, '#65797b', 1);
-  railing(-51, 43, parkingGate.left, 43, '#7b827e', 12);
+  for (const [x, z, endX, endZ, spans] of festivalFences) {
+    railing(x, z, endX, endZ, z === 43 && endZ === 43 ? '#7b827e' : '#65797b', spans);
+  }
   prop(post, '#424b54', parkingGate.right, .89, 43, .21, 1.78, .21);
   prop(post, '#b9be91', parkingGate.right, 1.82, 43, .27, .09, .27, 0, 0, true);
-  railing(5, 43, 51, 43, '#7b827e', 12);
 
   const bulbs = [];
   for (const [x, z] of lanterns) {
@@ -522,7 +518,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   for (const side of [-1, 1]) {
     const z = 41.42 + side * .411;
     const yaw = side < 0 ? Math.PI : 0;
-    sign('INGANG', 1.75, 5.02, z, 6.15, .92, '#171624', '#f5ffd0', false, yaw, 4);
+    sign(side < 0 ? 'UITGANG' : 'INGANG', 1.75, 5.02, z, 6.15, .92, '#171624', '#f5ffd0', false, yaw, 4);
     sign('PARKING', -4.72, 5.02, z, 3.21, .90, '#202521', '#f5ffd0', false, yaw, 4);
   }
   sign('SKUMIC', 0, .063, 24.9, 8.9, 2, null, '#dbd4be', true);
@@ -792,7 +788,6 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   function frame(player, elapsed, time, marked, nearby) {
     rig.update(player, elapsed);
     scene.fog.density = rig.overview ? .0065 : .0084;
-    skyline.visible = !rig.overview;
     const areasChanged = setSecretAreas(player, rig.overview, time, elapsed, camera);
     const privatePosition = hiddenAreaAt(player.x, player.z, player.barberElevation);
     const visibleArea = rig.overview ? null : privatePosition;
