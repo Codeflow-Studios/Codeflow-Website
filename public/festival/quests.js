@@ -9,7 +9,7 @@ const discoveryDistance = 8;
 const messageDuration = 4500;
 const storageKey = 'skumic.festival.quests';
 const bonusNoticeKey = 'skumic.festival.questBonusNotice';
-const quests = [
+const hiddenQuests = [
   { id: 'manager', name: 'Manager', area: 'backstage', point: { ...managerSeat, y: 1.58 } },
   { id: 'tour', name: 'Tourmanager', area: 'parking' },
   { id: 'booking', name: 'Bookingsagent', area: 'vip', point: { ...bookingAgent, y: vipDeck.height + 1.25 } },
@@ -17,6 +17,7 @@ const quests = [
   { id: 'digital', name: 'Head of Digital' },
   { id: 'groupie', name: 'Groupie', area: 'camping', point: { ...groupieTent, y: .42 } },
 ];
+const quests = [...hiddenQuests, { id: 'magic', name: 'Magic', label: 'Gebruik Magic' }];
 
 function tourPosition({ pitch, roll }) {
   // The lower body is the closest part of the hanging character to the player.
@@ -28,7 +29,7 @@ function tourPosition({ pitch, roll }) {
   };
 }
 
-export function createQuests(list, notification, claimBonus) {
+export function createQuests(list, notification, claimBonus, sound) {
   let previous, notified;
   try {
     previous = JSON.parse(localStorage.getItem(storageKey));
@@ -36,13 +37,13 @@ export function createQuests(list, notification, claimBonus) {
   } catch { /* Progress still works for this visit. */ }
   const found = new Set(Array.isArray(previous) ? previous : []);
   const rows = new Map();
-  for (const { id, name } of quests) {
+  for (const { id, name, label } of quests) {
     const row = document.createElement('li');
     const square = document.createElement('span');
     square.className = 'quest-square';
     square.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span');
-    text.textContent = 'Vind de ' + (name === 'PR-agent' ? name : name.toLowerCase());
+    text.textContent = label ?? ('Vind de ' + (name === 'PR-agent' ? name : name.toLowerCase()));
     row.append(square, text);
     list.append(row);
     rows.set(id, { row, text });
@@ -55,24 +56,9 @@ export function createQuests(list, notification, claimBonus) {
     row.setAttribute('aria-label', text.textContent + ' · voltooid');
   }
 
-  let audio;
-  const activationEvents = ['pointerdown', 'pointerup', 'keydown'];
-  function unlockAudio() {
-    try {
-      const Audio = window.AudioContext || window.webkitAudioContext;
-      if (!Audio) return;
-      audio ??= new Audio();
-      if (audio.state === 'running') {
-        for (const event of activationEvents) removeEventListener(event, unlockAudio, true);
-        return;
-      }
-      audio.resume().catch(() => {});
-    } catch { /* The discovery is also announced on screen. */ }
-  }
-  for (const event of activationEvents) addEventListener(event, unlockAudio, true);
-
   function partyHorn() {
-    if (audio?.state !== 'running') return;
+    const audio = sound?.context;
+    if (!sound?.active || audio?.state !== 'running') return;
     const start = audio.currentTime;
     const horn = audio.createOscillator(), reed = audio.createBiquadFilter(), volume = audio.createGain();
     horn.type = 'sawtooth';
@@ -87,7 +73,7 @@ export function createQuests(list, notification, claimBonus) {
     volume.gain.exponentialRampToValueAtTime(.19, start + .043);
     volume.gain.exponentialRampToValueAtTime(.13, start + .27);
     volume.gain.exponentialRampToValueAtTime(.001, start + .44);
-    horn.connect(reed).connect(volume).connect(audio.destination);
+    horn.connect(reed).connect(volume).connect(sound.output);
     horn.start(start);
     horn.stop(start + .45);
   }
@@ -116,11 +102,15 @@ export function createQuests(list, notification, claimBonus) {
   }
 
   function discover(id) {
-    if (found.has(id)) return;
+    const quest = quests.find(entry => entry.id === id);
+    if (!quest || found.has(id)) return;
     found.add(id);
     completeRow(id);
     try { localStorage.setItem(storageKey, JSON.stringify([...found])); } catch { /* Progress still works for this visit. */ }
-    queue.push({ message: quests.find(quest => quest.id === id).name + ' gevonden!' });
+    queue.push({ message: id === 'magic' ? 'Magic gebruikt!' : quest.name + ' gevonden!' });
+    if (id === 'magic' && notified && hiddenQuests.every(quest => found.has(quest.id))) {
+      queue.push({ message: 'Alle quests voltooid!', finale: true });
+    }
     syncBonus();
     if (!announcing) announce();
   }
@@ -129,7 +119,7 @@ export function createQuests(list, notification, claimBonus) {
     const area = hiddenAreaAt(player.x, player.z, player.barberElevation);
     if (!area || (area === 'barber' && player.barberElevation < barberDeck.height)) return;
     const y = playerFloorHeight(player) + player.jumpHeight + 1.15;
-    for (const quest of quests) {
+    for (const quest of hiddenQuests) {
       if (quest.area !== area || found.has(quest.id)) continue;
       const point = quest.point ?? tourPosition(tourPose);
       if (Math.hypot(player.x - point.x, y - point.y, player.z - point.z) <= discoveryDistance) discover(quest.id);
@@ -137,14 +127,14 @@ export function createQuests(list, notification, claimBonus) {
   }
 
   function syncBonus() {
-    const completed = quests.map(quest => quest.id);
+    const completed = hiddenQuests.map(quest => quest.id);
     if (!completed.every(id => found.has(id))) return;
     void claimBonus(completed);
     if (notified) return;
     notified = true;
     try { localStorage.setItem(bonusNoticeKey, '1'); } catch { /* The celebration still plays. */ }
     queue.push(
-      { message: 'Alle quests voltooid!', finale: true },
+      { message: found.has('magic') ? 'Alle quests voltooid!' : 'Alle verborgen personages gevonden!', finale: true },
       { message: '+10% bonus op alle minigames', finale: true },
     );
     if (!announcing) announce();

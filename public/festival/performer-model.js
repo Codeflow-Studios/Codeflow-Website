@@ -305,15 +305,17 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     facing+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-18*dt));
     model.root.position.set(player.x,.024+playerFloorHeight(player)+(player.jumpHeight || 0),player.z);
     const airborne=reduceMotion?0:(player.liftPose || 0);
+    const floating=player.floating || 0;
     const compression=reduceMotion?0:(player.crouch || 0);
     model.root.rotation.y=facing;
     weight+=(Math.min(1,player.speed/6)-weight)*(1-Math.exp(-14*dt));
-    run += (Number(player.running && !reduceMotion) - run) * (1 - Math.exp(-34 * dt));
+    const runTarget = player.running && !reduceMotion ? (player.sprinting ? 1 : .53) : 0;
+    run += (runTarget - run) * (1 - Math.exp(-34 * dt));
     phase += Math.min(19, player.speed * (1.29 + .20 * run)) * dt;
     const gaitBlend=1-Math.exp(-12*dt);
     lateral+=(-(player.strafe || 0)-lateral)*gaitBlend;
     longitudinal+=((player.forward || 0)-longitudinal)*gaitBlend;
-    const motion=reduceMotion?0:weight*(1-airborne*.9);
+    const motion=reduceMotion?0:weight*(1-airborne*.9)*(1-floating);
     const idle=reduceMotion?0:Math.sin(time*2.1)*(1-weight);
     const stride=Math.sin(phase), swing=Math.cos(phase);
     const stagger = reduceMotion || !player.drunk ? 0 :
@@ -373,6 +375,14 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
       knee.rotation.x=bend;
       foot.rotation.x=-thigh-bend+.18*side*stride*lift;
       foot.rotation.z=-hip.rotation.z;
+      if (floating) {
+        const swing = reduceMotion ? 0 : Math.sin(time * 4.1 + side * 1.65);
+        hip.rotation.x = THREE.MathUtils.lerp(hip.rotation.x, -.14 + swing * .24, floating);
+        hip.rotation.z = THREE.MathUtils.lerp(hip.rotation.z, side * (.07 + swing * .05), floating);
+        knee.rotation.x = THREE.MathUtils.lerp(knee.rotation.x, .28 - swing * .19, floating);
+        foot.rotation.x = THREE.MathUtils.lerp(foot.rotation.x, .18 - swing * .11, floating);
+        foot.rotation.z *= 1 - floating;
+      }
     }
   };
 }

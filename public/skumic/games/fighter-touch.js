@@ -1,13 +1,14 @@
 const canvas = document.getElementById('game');
 const launch = document.getElementById('launch');
 const player = document.getElementById('player');
-const touchScreen = matchMedia('(any-pointer: coarse) and (orientation: portrait)');
+const fightSpace = player.parentElement;
+const touchScreen = matchMedia('(any-pointer: coarse)');
 const controls = document.createElement('div');
 controls.className = 'fighter-touch';
 controls.setAttribute('role', 'group');
 controls.setAttribute('aria-label', 'Aanraakbesturing');
 controls.hidden = true;
-player.append(controls);
+fightSpace.after(controls);
 
 const active = new Map();
 let choosing = true;
@@ -36,6 +37,11 @@ function syncControls() {
   controls.hidden = !touchScreen.matches || !launch.hidden;
   if (controls.hidden) for (const pointer of active.keys()) release(pointer);
 }
+document.addEventListener('fullscreenchange', () => {
+  for (const pointer of active.keys()) release(pointer);
+  if (document.fullscreenElement === player) player.append(controls);
+  else fightSpace.after(controls);
+});
 new MutationObserver(syncControls).observe(launch, { attributes: true, attributeFilter: ['hidden'] });
 touchScreen.addEventListener('change', syncControls);
 addEventListener('blur', () => { for (const pointer of active.keys()) release(pointer); });

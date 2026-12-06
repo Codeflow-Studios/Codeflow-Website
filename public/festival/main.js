@@ -6,9 +6,12 @@ import { createMap } from './map.js';
 import { createPaintball, limitPaintElevation } from './paintball.js';
 import { createQuests } from './quests.js';
 import { createSecurity, runningSpeed, walkingSpeed } from './security.js';
-import { campingDealer, inCamping } from './camping-layout.js';
+import { atMagicVisitor, magicVisitor } from './camping-layout.js';
 import { merchStand } from './merch-layout.js';
 import { createStandScores } from './stand-scores.js';
+import { createFestivalAudio } from './festival-audio.js';
+import { createSprint } from './sprint.js';
+import { createMagicTrip } from './magic-trip.js';
 
 const $ = id => document.getElementById(id);
 const worldElement = $('world');
@@ -20,8 +23,12 @@ const wheelBack = $('wheel-back');
 const wheelSlap = $('wheel-slap');
 const ejection = $('ejection-dialog');
 const sprintButton = $('sprint');
+const sprintStatus = $('sprint-status');
+const sprintSeconds = $('sprint-seconds');
+const stamina = createSprint();
+const audio = createFestivalAudio();
 const questNotice = $('quest-notice');
-const quests = createQuests($('quest-list'), questNotice, window.SkumicScores.claimQuestBonus);
+const quests = createQuests($('quest-list'), questNotice, window.SkumicScores.claimQuestBonus, audio);
 window.addEventListener('online', quests.syncBonus);
 const gameView = $('game-view');
 const gameFeedback = $('game-feedback');
@@ -55,8 +62,14 @@ const drunkStatus = $('drunk-status');
 const drunkSeconds = $('drunk-seconds');
 const shopCard = $('shop-card');
 const shopLink = $('shop-link');
-const shopName = $('shop-name');
-const shopAction = $('shop-action');
+const magicPrompt = $('magic-prompt');
+const magicYes = $('magic-yes');
+const magicNo = $('magic-no');
+const magicMessage = $('magic-message');
+let magicTrip = null;
+let magicPending = false;
+let magicDismissed = false;
+let magicPrepared = false;
 const barService = { side: null, started: -Infinity };
 const barNames = { backstage: 'Backstagebar', vip: 'VIP-bar' };
 let drinkAt = Infinity;
@@ -69,7 +82,7 @@ let preferredArtist = null;
 try { preferredArtist = localStorage.getItem(artistKey); } catch { /* Private storage can be unavailable. */ }
 const player = { ...entrance, barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
   hasPaintball: false, markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0,
-  running: false, drinking: null, drunk: 0, drunkPhase: 0,
+  running: false, sprinting: false, floating: 0, drinking: null, drunk: 0, drunkPhase: 0,
   artist: Object.hasOwn(artistNames, preferredArtist) ? preferredArtist : null };
 const visited = new Set();
 const held = new Set();
@@ -78,6 +91,8 @@ const legend = new Map();
 const stick = { x: 0, z: 0, pointer: null };
 const walkDeflection = .5;
 const movementDeadZone = .075;
+const sprintDeflection = .96;
+const joggingSpeed = walkingSpeed + .53 * (runningSpeed - walkingSpeed);
 const touchControls = matchMedia('(pointer: coarse)');
 const northKeys = ['arrowup', 'z', 'w'];
 const southKeys = ['arrowdown', 's'];
@@ -95,6 +110,7 @@ let sprinting = false;
 let starting = true;
 let ejectionUntil = 0;
 let worldTouch = null;
+let embeddedPause = false;
 const tapSlop = 10;
 const tapDuration = 320;
 const pitchKeys = ['r', 'v'];
@@ -149,6 +165,16 @@ function toggleSprint(run) {
   sprintButton.setAttribute('aria-pressed', String(run));
 }
 
+function showSprintRecovery() {
+  const exhausted = stamina.cooldown > 0;
+  sprintButton.disabled = exhausted;
+  sprintStatus.hidden = !exhausted;
+  if (exhausted) {
+    const seconds = String(Math.ceil(stamina.cooldown));
+    if (sprintSeconds.textContent !== seconds) sprintSeconds.textContent = seconds;
+  }
+}
+
 sprintButton.addEventListener('click', () => toggleSprint(!sprinting));
 ejection.addEventListener('cancel', event => event.preventDefault());
 
@@ -158,6 +184,10 @@ function ejectPlayer(now) {
   clearInput();
   toggleSprint(false);
   sprintButton.hidden = true;
+  if (magicTrip) {
+    magicTrip.stop();
+    endMagic();
+  }
   rig?.releaseLook();
   ejection.showModal();
 }
@@ -309,6 +339,7 @@ async function enterGame() {
   frame.dataset.skumicScores = '';
   gameDialog.dataset.game = game.id;
   showStandScores(null);
+  audio.setActive(false);
   gameDialog.showModal();
   gameView.append(frame);
   visited.add(game.id);
@@ -336,6 +367,61 @@ window.addEventListener('message', event => {
 $('back-to-festival').addEventListener('click', () => gameDialog.close());
 $('enter-game').addEventListener('click', enterGame);
 barButton.addEventListener('click', orderDrink);
+magicNo.addEventListener('click', () => {
+  magicDismissed = true;
+  magicPrompt.hidden = true;
+  worldElement.focus({ preventScroll: true });
+});
+magicYes.addEventListener('click', async () => {
+  if (magicPending || magicTrip || magicPrompt.hidden || !atMagicVisitor(player.x, player.z)) return;
+  magicPending = true;
+  magicYes.disabled = magicNo.disabled = true;
+  magicMessage.textContent = 'Even wachten…';
+  magicMessage.hidden = false;
+  rig?.releaseLook();
+  clearInput();
+  try {
+    const playback = await audio.playMagic();
+    if (ejection.open || gameDialog.open) {
+      playback.stop();
+      return;
+    }
+    magicTrip = createMagicTrip(playback);
+    magicDismissed = true;
+    magicPrompt.hidden = true;
+    magicMessage.hidden = true;
+    Object.assign(player, { jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0 });
+    worldElement.classList.add('magic-view');
+    worldElement.focus({ preventScroll: true });
+  } catch {
+    magicMessage.textContent = 'Magic kon niet laden. Probeer opnieuw.';
+  } finally {
+    magicPending = false;
+    magicYes.disabled = magicNo.disabled = false;
+  }
+});
+
+function endMagic() {
+  magicTrip = null;
+  Object.assign(player, { floating: 0, jumpHeight: 0, liftPose: 0 });
+  worldElement.classList.remove('magic-view', 'magic-landing');
+  worldElement.style.removeProperty('--magic-hue');
+  worldElement.style.removeProperty('--magic-strength');
+}
+
+function updateMagic(dt) {
+  if (!magicTrip) return;
+  const pose = magicTrip.update(dt);
+  player.jumpHeight = pose.height;
+  player.floating = pose.lift;
+  worldElement.style.setProperty('--magic-hue', `${pose.hue * pose.strength}deg`);
+  worldElement.style.setProperty('--magic-strength', pose.strength);
+  worldElement.classList.toggle('magic-landing', pose.landing);
+  if (pose.done) {
+    endMagic();
+    quests.discover('magic');
+  }
+}
 
 function orderDrink() {
   if (barCard.hidden || barButton.disabled || enteringGame || gameDialog.open || artistDialog.open) return false;
@@ -347,15 +433,17 @@ function orderDrink() {
   barService.side = side;
   barService.started = now;
   drinkAt = now + barServingTime + drinkAnimationTime;
+  audio.prepareDrink();
   barButton.disabled = true;
   return true;
 }
 
 function updateDrunkenness(now) {
   if (now >= drinkAt) {
-    if (drinkAt >= drunkUntil) drunkSince = drinkAt;
-    drunkUntil = drinkAt + drunkennessDuration;
+    if (now >= drunkUntil) drunkSince = now;
+    drunkUntil = now + drunkennessDuration;
     drinkAt = Infinity;
+    void audio.playDrink();
   }
   const drinkTime = now - (drinkAt - drinkAnimationTime);
   player.drinking = drinkTime >= 0 ? drinkTime / drinkAnimationTime : null;
@@ -421,6 +509,7 @@ const jumpFlight = .66;
 const jumpRecovery = .14;
 
 function jump() {
+  if (magicTrip) return;
   if (!player.artist || gameDialog.open || artistDialog.open || player.jumpAge >= 0) return;
   player.jumpAge = 0;
 }
@@ -561,6 +650,10 @@ window.addEventListener('keydown', event => {
     } else if (nearby) {
       event.preventDefault();
       enterGame();
+    } else if (!magicPrompt.hidden) {
+      event.preventDefault();
+      rig?.releaseLook();
+      magicYes.focus({ preventScroll: true });
     } else if (!shopCard.hidden) {
       event.preventDefault();
       shopLink.click();
@@ -575,7 +668,20 @@ function leaveWorld() {
   rig?.releaseLook();
 }
 window.addEventListener('blur', leaveWorld);
-document.addEventListener('visibilitychange', () => { if (document.hidden) leaveWorld(); });
+function syncFestivalAudio() {
+  audio.setActive(!starting && player.artist !== null && !gameDialog.open && !embeddedPause && !document.hidden);
+}
+window.addEventListener('message', event => {
+  if (parent === window || event.source !== parent || event.origin !== location.origin ||
+      event.data?.type !== 'skumic:festival-pause' || typeof event.data.paused !== 'boolean') return;
+  embeddedPause = event.data.paused;
+  if (embeddedPause) leaveWorld();
+  syncFestivalAudio();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leaveWorld();
+  syncFestivalAudio();
+});
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement) clearInput();
   updateLookHint();
@@ -598,17 +704,25 @@ function walk(elapsed) {
   const yaw = rig?.movementYaw(moving) ?? 0;
   player.speed = 0;
   player.running = false;
+  player.sprinting = false;
   player.strafe = 0;
   player.forward = 0;
-  if (!moving || !elapsed) return;
+  if (!elapsed) return;
+  if (!moving) {
+    stamina.update(elapsed, false);
+    return;
+  }
   const wobble = player.drunk * Math.sin(player.drunkPhase * 5.2);
   const steeringYaw = yaw + wobble * (reduceMotion ? .15 : .31);
   const x = side * Math.cos(steeringYaw) + forward * Math.sin(steeringYaw);
   const z = forward * Math.cos(steeringYaw) - side * Math.sin(steeringYaw);
   const walkFraction = analog ? Math.min(1, (length - movementDeadZone) / (walkDeflection - movementDeadZone)) : 1;
-  const sprintFraction = held.has('shift') || sprinting ? 1 :
-    analog ? Math.max(0, (length - walkDeflection) / (1 - walkDeflection)) : 0;
-  const pace = walkFraction * (walkingSpeed + sprintFraction * (runningSpeed - walkingSpeed));
+  const sprintRequested = held.has('shift') || sprinting || (analog && length >= sprintDeflection);
+  const jogFraction = sprintRequested ? 1 : analog ?
+    Math.max(0, Math.min(1, (length - walkDeflection) / (sprintDeflection - walkDeflection))) : 0;
+  const boost = sprintRequested && walkFraction === 1 && player.drinking === null ? stamina.boost(elapsed) : 0;
+  const jogPace = walkingSpeed + jogFraction * (joggingSpeed - walkingSpeed);
+  const pace = walkFraction * (jogPace + boost * (runningSpeed - jogPace));
   const drinkingPace = player.drinking === null ? 1 : .6;
   const speed = pace * drinkingPace * (1 - .24 * player.drunk + .08 * wobble) / length;
   const previousX = player.x;
@@ -621,8 +735,10 @@ function walk(elapsed) {
   const deltaX = player.x - previousX, deltaZ = player.z - previousZ;
   const travel = Math.hypot(deltaX, deltaZ);
   player.speed = travel / elapsed;
+  stamina.update(elapsed, travel > 0 && boost > 0);
   if (!travel) return;
-  player.running = sprintFraction >= .96 && player.speed > walkingSpeed;
+  player.running = player.speed > walkingSpeed + .25;
+  player.sprinting = boost > 0 && player.running;
   player.heading = rig && !rig.overview ? yaw + Math.PI : Math.atan2(deltaX, deltaZ);
   // Project actual travel back onto the camera axes so wall slides animate correctly.
   player.strafe = (deltaX * Math.cos(yaw) - deltaZ * Math.sin(yaw)) / travel;
@@ -637,18 +753,21 @@ function updateNearby(now) {
   const barSide = !pickup && !next && player.artist && !rig?.overview && player.barberElevation === null ? barCounterAt(player.x, player.z) : null;
   barCard.hidden = !barSide;
   const { x, z, barberElevation } = player;
-  let shop = null;
-  if (!pickup && !next && !barSide && player.artist && !rig?.overview && barberElevation === null) {
-    if (inCamping(x, z) && Math.hypot(x - campingDealer.x, z - campingDealer.z) <= 3.65) shop = 'camping';
-    else if (Math.abs(x - merchStand.x) <= merchStand.width / 2 + 1.65 &&
-      Math.abs(z - merchStand.z) <= merchStand.depth / 2 + 2.4) shop = 'merch';
+  const canInteract = !pickup && !next && !barSide && player.artist && !rig?.overview && barberElevation === null;
+  const visitorDistance = Math.hypot(x - magicVisitor.x, z - magicVisitor.z);
+  if (visitorDistance > 3.1) {
+    magicDismissed = false;
+    magicMessage.hidden = true;
   }
+  if (!magicPrepared && visitorDistance < 14 && audio.context) {
+    magicPrepared = true;
+    audio.prepareMagic();
+  }
+  const magic = canInteract && !magicDismissed && !magicTrip && atMagicVisitor(x, z);
+  magicPrompt.hidden = !magic;
+  const shop = canInteract && !magic && Math.abs(x - merchStand.x) <= merchStand.width / 2 + 1.65 &&
+    Math.abs(z - merchStand.z) <= merchStand.depth / 2 + 2.4;
   shopCard.hidden = !shop;
-  if (shop && shopCard.dataset.shop !== shop) {
-    shopCard.dataset.shop = shop;
-    shopName.textContent = shop === 'camping' ? 'Dealer camping' : 'Merchstand';
-    shopAction.textContent = shop === 'camping' ? 'Winkel' : 'Koop merch';
-  }
   const sinceOrder = now - barService.started;
   barButton.disabled = drinkAt !== Infinity && now < drinkAt;
   if (barSide) {
@@ -663,7 +782,7 @@ function updateNearby(now) {
     }
     if (barStatus.textContent !== status) barStatus.textContent = status;
   }
-  $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide) || Boolean(shop);
+  $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide) || Boolean(shop) || Boolean(magic);
   const onPad = next && !rig?.overview && player.artist && barberElevation === null &&
     Math.abs(x - next.doorX) <= stagePad.halfWidth && Math.abs(z - next.doorZ) <= stagePad.halfDepth;
   showStandScores(onPad ? next : null);
@@ -754,20 +873,25 @@ async function start() {
   function animate(now) {
     const elapsed = lastFrame ? Math.min((now - lastFrame) / 1000, .25) : 0;
     lastFrame = now;
-    updateDrunkenness(now / 1000);
+    syncFestivalAudio();
+    if (!gameDialog.open && !embeddedPause && !document.hidden) {
+      updateDrunkenness(now / 1000);
+      updateMagic(elapsed);
+    }
     if (ejection.open && now >= ejectionUntil) returnToEntrance();
     if (ejection.open) {
+      stamina.update(elapsed, false);
       requestAnimationFrame(animate);
       return;
     }
-    if (!gameDialog.open && !wheelDialog.open) {
+    if (!gameDialog.open && !wheelDialog.open && !embeddedPause) {
       const steps = Math.max(1, Math.ceil(elapsed / .045));
       if (!artistDialog.open && !enteringGame) {
         for (let step = 0; step < steps; step++) {
           const dt = elapsed / steps;
-          advanceJump(dt);
+          if (!magicTrip) advanceJump(dt);
           walk(dt);
-          if (rig && !rig.overview && player.speed > 0 && atWheelEntrance(player.x, player.z)) {
+          if (!magicTrip && rig && !rig.overview && player.speed > 0 && atWheelEntrance(player.x, player.z)) {
             stepIntoWheel();
             break;
           }
@@ -788,8 +912,8 @@ async function start() {
             return;
           }
         }
-      }
-    }
+      } else stamina.update(elapsed, false);
+    } else stamina.update(elapsed, false);
     if (wheelDialog.open) {
       world.frameWheelCabin(elapsed);
       const label = cabin.projectLabel();
@@ -799,6 +923,7 @@ async function start() {
     } else if (!gameDialog.open) {
       sprintButton.hidden = !security.chasing;
       if (sprinting && sprintButton.hidden) toggleSprint(false);
+      showSprintRecovery();
       updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);

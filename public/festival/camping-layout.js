@@ -4,7 +4,7 @@ export const campingGate = { left: -27.28, right: -23.52, z: 65 };
 export const campsite = { left: -61.8, right: -11.2, north: 70.7, south: 101.5 };
 export const campingLane = { left: campingGate.left, right: campingGate.right, north: campingGate.z, south: campsite.north };
 export const campingLamps = [[-27.9, 77.1], [-44.45, 88.6], [-22.3, 90.9], [-51.2, 96.5]];
-export const campingDealer = { x: -27.65, z: 74.4, heading: 2.45 };
+export const magicVisitor = { x: -27.65, z: 74.4, heading: 2.45 };
 export const groupieTent = { x: -56.2, z: 75.2, width: 5.25, depth: 4.95, height: 3.45, kind: 'dome', color: '#516bd7', open: true };
 
 // Leave parallel cross aisles between the pitches and a clear path from the gate.
@@ -54,6 +54,7 @@ export const campingSolids = [
     Math.abs(x2 - x1) + .22, Math.abs(z2 - z1) + .22, constructionFenceHeight)),
   ...campingTents.filter(tent => !tent.open).map(({ x, z, width, depth, height }) => solid(x, z, width, depth, height)),
   ...campingLamps.map(([x, z]) => solid(x, z, .60, .60, 5.4)),
+  solid(magicVisitor.x, magicVisitor.z, .70, .62, 2.4),
   ...[-1, 1].map(side => solid(groupieTent.x + side * (groupieTent.width / 2 - .40), groupieTent.z, .47, groupieTent.depth - .10, 2.6)),
   solid(groupieTent.x, groupieTent.z - groupieTent.depth / 2, groupieTent.width - .50, .30, 2.7),
 ];
@@ -64,6 +65,14 @@ export function onCampingGround(x, z, pad = 0) {
 }
 
 export function inCamping(x, z) { return z > campingGate.z && onCampingGround(x, z); }
+
+export function atMagicVisitor(x, z) {
+  if (!inCamping(x, z)) return false;
+  const dx = x - magicVisitor.x, dz = z - magicVisitor.z;
+  const distance = Math.hypot(dx, dz);
+  const forward = dx * Math.sin(magicVisitor.heading) + dz * Math.cos(magicVisitor.heading);
+  return distance > .55 && distance <= 2.65 && forward >= distance * .50;
+}
 
 export function hitGroupie({ x, y, z, area }) {
   if (area !== 'camping') return false;

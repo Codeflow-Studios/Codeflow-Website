@@ -51,10 +51,13 @@ export function serveRankedFighters(req, res, pathname) {
           '<link rel="stylesheet" href="/skumic/scores/client.css?v=hall-of-fame-1">' +
           '<script src="/skumic/scores/client.js?v=hall-of-champs-1"></script>' +
           '<script defer src="/skumic/scores/fighters.js?v=arcade1"></script>' +
-          '<script type="module" src="/skumic/games/fighter-touch.js?v=mobile-portrait-1"></script>';
+          '<link rel="stylesheet" href="/skumic/games/fighter-landscape.css?v=fighter-landscape-1">' +
+          '<script type="module" src="/skumic/games/fighter-touch.js?v=fighter-landscape-1"></script>';
         source = source
           .replace('</head>', scores + '</head>')
-          .replace('<main>', '<main class="portrait-arcade portrait-arcade--fighters">');
+          .replace('<html lang="nl">', '<html lang="nl" class="fighters-page">')
+          .replace('width=device-width, initial-scale=1', 'width=device-width, initial-scale=1, viewport-fit=cover')
+          .replace('<main>', '<main class="stage-fighters">');
       } else if (file === 'app.js') {
         const guard = 'if(loading) return;';
         if (!source.includes(guard) || !source.includes("fetch('/build.json'")) throw new Error('Stage Fighters entry point changed');
