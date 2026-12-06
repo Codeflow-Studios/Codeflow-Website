@@ -360,8 +360,57 @@ body:has(#wheel-dialog[open]) #festival > :not(#world) { visibility: hidden; }
 .game-ident { display: grid; gap: 2px; text-align: center; }
 #game-title { font: 700 21px/1 var(--pixel); }
 #game-input-note { font-size: 11px; color: var(--muted); }
+#game-feedback { display: none; }
 .game-view { position: relative; overflow: hidden; }
 .game-view iframe { display: block; width: 100%; height: 100%; border: 0; background: #151422; }
+
+@media (any-pointer: coarse) {
+  #game-dialog[data-game="rave"][open] {
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  #game-dialog[data-game="rave"] .game-bar {
+    position: absolute;
+    inset: 0 clamp(104px, 16%, 172px) auto 0;
+    z-index: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+    height: 48px;
+    min-height: 0;
+    padding: 3px 6px;
+  }
+  #game-dialog[data-game="rave"] .game-ident { min-width: 0; }
+  #game-dialog[data-game="rave"] .game-ident:has(#game-feedback:not([hidden])) #game-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #game-dialog[data-game="rave"] #game-feedback:not([hidden]) {
+    display: block;
+    max-height: 40px;
+    overflow: hidden;
+    padding: 3px 4px;
+    border: 1px solid #7d529a;
+    border-left: 3px solid #fa2d82;
+    background: #0e0a14;
+    color: var(--lime);
+    font: 700 clamp(14px, 2.5cqi, 19px)/1 var(--pixel);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (any-pointer: coarse) and (orientation: portrait) {
+  #game-dialog[data-game="rave"][open] {
+    position: fixed;
+    inset: auto;
+    left: calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+    top: calc(50% + (env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2);
+    width: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    height: calc(100dvw - env(safe-area-inset-left) - env(safe-area-inset-right));
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+}
 
 @media (max-width: 750px) {
   .wordmark h1 { font-size: 32px; }

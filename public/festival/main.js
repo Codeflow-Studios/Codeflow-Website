@@ -24,6 +24,7 @@ const questNotice = $('quest-notice');
 const quests = createQuests($('quest-list'), questNotice, window.SkumicScores.claimQuestBonus);
 window.addEventListener('online', quests.syncBonus);
 const gameView = $('game-view');
+const gameFeedback = $('game-feedback');
 const openSeparately = $('open-separately');
 const joystick = $('joystick');
 const joystickKnob = $('joystick-knob');
@@ -300,8 +301,13 @@ async function enterGame() {
   const gameUrl = new URL(game.url, location.href);
   openSeparately.href = gameUrl.href;
   gameUrl.searchParams.set('skumicSession', '1');
+  if (game.id === 'rave') {
+    gameUrl.searchParams.set('skumicView', 'festival');
+    frame.referrerPolicy = 'strict-origin';
+  }
   frame.src = gameUrl.href;
   frame.dataset.skumicScores = '';
+  gameDialog.dataset.game = game.id;
   showStandScores(null);
   gameDialog.showModal();
   gameView.append(frame);
@@ -313,8 +319,19 @@ async function enterGame() {
 
 gameDialog.addEventListener('close', () => {
   gameView.replaceChildren();
+  gameFeedback.hidden = true;
+  gameFeedback.textContent = '';
+  delete gameDialog.dataset.game;
   clearInput();
   worldElement.focus({ preventScroll: true });
+});
+window.addEventListener('message', event => {
+  if (!gameDialog.open || gameDialog.dataset.game !== 'rave' || event.data?.type !== 'skumic:rave-status') return;
+  const frame = gameView.querySelector('iframe');
+  if (!frame || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return;
+  if (typeof event.data.text !== 'string') return;
+  gameFeedback.textContent = event.data.text.slice(0, 120);
+  gameFeedback.hidden = !gameFeedback.textContent;
 });
 $('back-to-festival').addEventListener('click', () => gameDialog.close());
 $('enter-game').addEventListener('click', enterGame);

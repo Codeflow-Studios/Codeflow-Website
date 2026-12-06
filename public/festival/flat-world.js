@@ -1,4 +1,4 @@
-import { barServingTime, barSides, benches, drinkAnimationTime, drinkLift, drinkPickupTime, festivalBar, festivalFences, grounds, inTown, lanterns, paths, sideStands, stagePad, trees, venues } from './layout.js';
+import { barServingTime, barSides, benches, drinkAnimationTime, drinkLift, drinkPickupTime, festivalBar, festivalFences, grounds, inTown, lanterns, mainGateFence, paths, sideStands, stagePad, trees, venues } from './layout.js';
 import { merchCanopy, merchFoot, merchNeonPower, merchStand } from './merch-layout.js';
 import { drawMarquee } from './stage-murals.js';
 import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
@@ -8,6 +8,7 @@ import { festivalLights, puddles } from './ground-light.js';
 import { cityBlocks, parkFixtures, sidewalkWidth, streets, townBounds, townBuildings, townCrossings, townFurniture } from './surroundings.js';
 import { dollLimbs } from './ragdoll.js';
 import { flowerPatches, picnicLawns } from './lawns.js';
+import { constructionFencePanelWidth } from './construction-fence.js';
 
 const { dark, purple, pink, yellow } = festivalLights;
 const cityParkFixtures = new Map(cityBlocks.filter(block => block.type === 'park').map(block => [block, parkFixtures(block)]));
@@ -128,14 +129,22 @@ export function createFlatWorld(container, paintball, service, security) {
     ctx.beginPath();
     ctx.roundRect(grounds.minX, grounds.minZ, grounds.maxX - grounds.minX, grounds.maxZ - grounds.minZ, 1);
     ctx.fill();
-    for (const [x, z, endX, endZ] of festivalFences) {
-      rectangle((x + endX) / 2, (z + endZ) / 2, Math.abs(x - endX) + .27, Math.abs(z - endZ) + .27, purple);
-    }
     for (const path of paths) {
       ctx.fillStyle = gravel;
       ctx.beginPath();
       ctx.roundRect(path.x-path.width/2,path.z-path.depth/2,path.width,path.depth,Math.min(1.3,path.width/4,path.depth/4));
       ctx.fill();
+    }
+    for (const run of [...festivalFences, mainGateFence]) {
+      const [x, z, endX, endZ] = run;
+      const panels = Math.ceil(Math.hypot(endX - x, endZ - z) / constructionFencePanelWidth);
+      const thickness = run === mainGateFence ? .18 : .35;
+      rectangle((x + endX) / 2, (z + endZ) / 2, Math.abs(x - endX) + thickness, Math.abs(z - endZ) + thickness,
+        run === mainGateFence ? '#89949f' : '#555866');
+      for (let i = 0; i <= panels; i++) {
+        const ratio = i / panels;
+        disc(x + (endX - x) * ratio, z + (endZ - z) * ratio, .19, '#a7aeb7');
+      }
     }
     const lawnInView = ({ x, z }) => Math.abs(x - centerX) < width / scale / 2 + 2 &&
       Math.abs(z - centerZ) < height / scale / 2 + 2;

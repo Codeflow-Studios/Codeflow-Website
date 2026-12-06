@@ -7,9 +7,9 @@
   <meta name="description" content="Verken als Gauthier of Matar een nachtelijk 3D-festival in 128-bit-consolestijl en wandel naar de vier Skumic-games.">
   <link rel="canonical" href="https://codeflowstudios.be/festival/">
   <link rel="icon" href="/skumic/assets/logo.webp" type="image/webp">
-  <link rel="stylesheet" href="/festival/style.css?v=quest-bonus-1">
+  <link rel="stylesheet" href="/festival/style.css?v=festival-fences-arcade-1">
   <link rel="stylesheet" href="/skumic/scores/client.css?v=hall-of-fame-1">
-  <script defer src="/skumic/scores/client.js?v=quest-bonus-1"></script>
+  <script defer src="/skumic/scores/client.js?v=festival-fences-arcade-1"></script>
   <script type="importmap">
     {
       "imports": {
@@ -19,24 +19,25 @@
         "/festival/barber-layout.js": "/festival/barber-layout.js?v=barber-rooftop-1",
         "/festival/barber.js": "/festival/barber.js?v=hidden-quests-1",
         "/festival/camera.js": "/festival/camera.js?v=festival-town-walk-1",
-        "/festival/camping.js": "/festival/camping.js?v=festival-clear-roads-1",
-        "/festival/camping-layout.js": "/festival/camping-layout.js?v=festival-welcome-1",
-        "/festival/characters.js": "/festival/characters.js?v=festival-town-life-1",
+        "/festival/camping.js": "/festival/camping.js?v=festival-fences-arcade-1",
+        "/festival/camping-layout.js": "/festival/camping-layout.js?v=festival-fences-arcade-1",
+        "/festival/characters.js": "/festival/characters.js?v=festival-fences-arcade-1",
         "/festival/console-lighting.js": "/festival/console-lighting.js?v=dixie-dash-1",
+        "/festival/construction-fence.js": "/festival/construction-fence.js?v=festival-fences-arcade-1",
         "/festival/crowd-models.js": "/festival/crowd-models.js?v=festival-lawns-1",
-        "/festival/flat-world.js": "/festival/flat-world.js?v=festival-lawns-1",
+        "/festival/flat-world.js": "/festival/flat-world.js?v=festival-fences-arcade-1",
         "/festival/forest.js": "/festival/forest.js?v=festival-clear-roads-1",
         "/festival/gauthier-outfit.js": "/festival/gauthier-outfit.js?v=festival-security-1",
         "/festival/ground-light.js": "/festival/ground-light.js?v=skumic-night-1",
-        "/festival/layout.js": "/festival/layout.js?v=festival-clear-roads-1",
-        "/festival/lawns.js": "/festival/lawns.js?v=festival-lawns-1",
+        "/festival/layout.js": "/festival/layout.js?v=festival-fences-arcade-1",
+        "/festival/lawns.js": "/festival/lawns.js?v=festival-fences-arcade-1",
         "/festival/map.js": "/festival/map.js?v=festival-town-walk-1",
         "/festival/matar-outfit.js": "/festival/matar-outfit.js?v=festival-welcome-1",
         "/festival/merch-layout.js": "/festival/merch-layout.js?v=merch-neon-1",
         "/festival/merch-stand.js": "/festival/merch-stand.js?v=merch-neon-1",
         "/festival/night-sky.js": "/festival/night-sky.js?v=festival-town-walk-1",
         "/festival/paintball-visuals.js": "/festival/paintball-visuals.js?v=barber-rooftop-1",
-        "/festival/paintball.js": "/festival/paintball.js?v=festival-lawns-1",
+        "/festival/paintball.js": "/festival/paintball.js?v=festival-fences-arcade-1",
         "/festival/parking-layout.js": "/festival/parking-layout.js?v=camping-1",
         "/festival/parking.js": "/festival/parking.js?v=festival-clear-roads-1",
         "/festival/performer-model.js": "/festival/performer-model.js?v=mobile-portrait-1",
@@ -58,7 +59,7 @@
         "/festival/vip-layout.js": "/festival/vip-layout.js?v=barber-rooftop-1",
         "/festival/vip.js": "/festival/vip.js?v=festival-clear-roads-1",
         "/festival/wheel-cabin.js": "/festival/wheel-cabin.js?v=wheel-counter-1",
-        "/festival/world.js": "/festival/world.js?v=festival-lawns-1"
+        "/festival/world.js": "/festival/world.js?v=festival-fences-arcade-1"
       }
     }
   </script>
@@ -176,6 +177,7 @@
       <button type="button" id="back-to-festival">Terug naar festival</button>
       <div class="game-ident">
         <strong id="game-title"></strong>
+        <span id="game-feedback" role="status" hidden></span>
         <span id="game-input-note" hidden>Gebruik een toetsenbord</span>
       </div>
       <a id="open-separately" target="_blank" rel="noopener noreferrer">Nieuw tabblad</a>
@@ -196,6 +198,6 @@
   <dialog id="ejection-dialog" aria-labelledby="ejection-text">
     <p id="ejection-text">BUITENGESMETEN!</p>
   </dialog>
-  <script type="module" src="/festival/main.js?v=quest-bonus-1"></script>
+  <script type="module" src="/festival/main.js?v=festival-fences-arcade-1"></script>
 </body>
 </html>

@@ -69,6 +69,7 @@ let otherSurfers=[],nextSurferWave=65,othersWarned=false,stageX=null,jumpState=n
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
 let zoom=2.15;
 let W=1000,H=650,dpr=1,mode='intro',last=0,elapsed=0,score=0,best=0,hp=5,combo=1,comboTime=0,boost=0,invuln=0,dash=0,dashCooldown=0,spawnClock=0,pickClock=0,scroll=0,pits=[],pickups=[],particles=[],floats=[],crowd=[],keys={},target=null,sound=true,volume=50,audio=null,masterGain=null,nextLevel=1,noticeTime=0;
+let pitLane=null;
 try{best=Number(localStorage.getItem('skumic-crowdrush-best'))||0;}catch{} $('best').textContent=String(best).padStart(6,'0');
 const player={x:W/2,y:H*.7,vx:0,vy:0,tilt:0,lift:0,handoff:0,stroke:0};const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function resize(){
@@ -81,7 +82,14 @@ function resize(){
   canvas.dataset.cameraZoom=zoom.toFixed(4);canvas.dataset.worldWidth=W.toFixed(1);canvas.dataset.worldHeight=H.toFixed(1);
   player.x=clamp(player.x/oldW*W,20,W-20);player.y=clamp(player.y/oldH*H,55,H-20);
   if(stageX!==null)stageX=clamp(stageX/oldW*W,24,W-24);
-  for(const p of pits){p.x=p.x/oldW*W;p.y=p.y/oldH*H;}
+  const across=W/oldW;
+  if(pitLane!==null)pitLane=clamp(pitLane*across,20+pitLaneWidth/2,W-20-pitLaneWidth/2);
+  for(const p of pits){
+    p.base*=across;p.x*=across;p.y=p.y/oldH*H;
+    p.r*=across;p.seedR*=across;p.maxRadius*=across;p.sway*=across;
+    for(const person of p.people){person.x*=across;person.y*=across;}
+  }
+  for(const surfer of otherSurfers){surfer.base*=across;surfer.x*=across;surfer.y=surfer.y/oldH*H;}
   for(const p of pickups){p.x=p.x/oldW*W;p.y=p.y/oldH*H;}
   crowd=[];for(let y=-40;y<H+50;y+=16)for(let x=12;x<W;x+=16)crowd.push({x:x+rand(-7,7),y:y+rand(-7,7),a:rand(0,6.28),look:Math.floor(rand(0,48)),size:rand(.88,1.16)});
 }
@@ -144,14 +152,63 @@ function announce(s){$('notice').textContent=s;noticeTime=2;}
 function burst(x,y,color,n=16){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-110,110),vy:rand(-100,100),life:rand(.25,.7),color});}
 function float(x,y,text,color){floats.push({x,y,text,color,life:1});}
 function pitGrowth(seconds=elapsed){const x=clamp(seconds/180,0,1);return x*x*(3-2*x);}
-function pitRadius(seed,seconds=elapsed){const sway=Math.min(8,W*.025),maxSafe=Math.max(19,Math.min(86,(W-2*(37+sway))/2));return Math.min(seed*(1+.65*pitGrowth(seconds)),maxSafe);}
-function pitApproach(radius,base,sway,pace=runPace()){const left=base-radius-sway-15,right=base+radius+sway+15,escape=player.x<left||player.x>right?0:Math.min(Math.abs(player.x-left),Math.abs(right-player.x)),warningDistance=Math.min(126,Math.max(70,player.y-48));return Math.min(pace.crowd,Math.max(35,warningDistance-(radius*.76+7))/(.88+escape/Math.max(pace.player*.69,1)));}
-function spawnPit(y=-100){const pace=runPace(),seedR=rand(Math.max(18,Math.min(38,W*.14)),Math.max(21,Math.min(55,W*.19))),r=pitRadius(seedR),sway=Math.min(8,W*.025),margin=35+sway,maxR=pitRadius(seedR,180),base=rand(maxR+margin,W-maxR-margin);
-if(pits.some(p=>p.y<r+p.r+45)||otherSurfers.some(p=>p.y<H+45))return false;
-const approach=pitApproach(maxR,base,sway,pace),people=Array.from({length:Math.floor(r/4.5)},(_,i)=>{const a=i*2.39996,rad=r*rand(.15,.7);return {x:Math.cos(a)*rad,y:Math.sin(a)*rad,vx:0,vy:0,a,look:Math.floor(rand(0,48)),energy:rand(.7,1.3)}});
-pits.push({x:base,base,y,r,seedR,phase:rand(0,6.28),speed:rand(.45,.8),near:false,people,sway,approach,warningDistance:126});return true;}
-function growPit(p,dt){if(!p.seedR)return;const goal=pitRadius(p.seedR);p.r+=(goal-p.r)*(1-Math.exp(-dt*.9));if(p.people.length<Math.floor(p.r/4.5)){const a=rand(0,Math.PI*2);p.people.push({x:Math.cos(a)*p.r*.6,y:Math.sin(a)*p.r*.6,vx:0,vy:0,a,look:Math.floor(rand(0,48)),energy:rand(.7,1.3)});}}
-function spawnCrowdSurfer(){if(elapsed<65||otherSurfers.length||pits.some(p=>p.y<player.y+p.r+35))return false;const base=rand(35,W-35),sideGap=Math.max(16,Math.abs(base-player.x)<22?27:0);const approach=Math.min(runPace().crowd*.8,110/(.9+sideGap/(runPace().player*.7)));otherSurfers.push({x:base,base,y:-65,age:0,phase:rand(0,6.28),speed:approach,art:Math.floor(rand(0,3)),near:false});nextSurferWave=elapsed+Math.max(11,19-elapsed/60);return true;}
+const pitLaneWidth = 82, pitLaneShift = 36, pitSlotWidth = 72;
+const pitDrift = pace => Math.min(pace.crowd * 1.16, 68);
+function spawnPitWave(y=-100){
+  const level=1+Math.floor(elapsed/20), drift=pitDrift(runPace());
+  const left=20, right=W-20, halfLane=pitLaneWidth/2;
+  const available=Math.floor((right-left-pitLaneWidth)/pitSlotWidth);
+  const count=Math.min(4,1+Math.floor((level-1)/2),Math.max(1,available));
+  const sway=Math.min(8,W*.025);
+  const laneOptions=[];
+  // Neighbouring waves share part of their open corridor, even when the gap moves sideways.
+  for(let slots=0;slots<=count;slots++){
+    const min=Math.max(left+halfLane+slots*pitSlotWidth,pitLane===null?left:pitLane-pitLaneShift);
+    const max=Math.min(right-halfLane-(count-slots)*pitSlotWidth,pitLane===null?right:pitLane+pitLaneShift);
+    if(min<=max)laneOptions.push({slots,min,max});
+  }
+  if(!laneOptions.length)return false;
+  const {slots,min,max}=laneOptions[Math.floor(rand(0,laneOptions.length))];
+  const lane=rand(min,max), plans=[];
+  for(const [start,end,amount] of [[left,lane-halfLane,slots],[lane+halfLane,right,count-slots]]){
+    if(!amount)continue;
+    const span=(end-start)/amount;
+    const maxRadius=Math.min(86,span/2-sway-6);
+    for(let i=0;i<amount;i++){
+      const base=start+(i+.5)*span+rand(-2,2);
+      const seedR=rand(Math.min(37,maxRadius),Math.min(55,maxRadius));
+      plans.push({base,seedR,maxRadius});
+    }
+  }
+  // Every row has the same scroll speed, so the gap cannot close as it approaches.
+  const largest=Math.max(...plans.map(p=>p.maxRadius));
+  const recovery=drift*Math.max(.78,1.22-level*.065);
+  if(pits.some(p=>p.y-y<p.maxRadius+largest+recovery) ||
+    otherSurfers.some(surfer=>surfer.y-y<35+largest+recovery))return false;
+  pitLane=lane;
+  for(const {base,seedR,maxRadius} of plans){
+    const r=Math.min(maxRadius,seedR*(1+.65*pitGrowth()));
+    const people=Array.from({length:Math.floor(r/4.5)},(_,i)=>{
+      const a=i*2.39996,rad=r*rand(.15,.7);
+      return {x:Math.cos(a)*rad,y:Math.sin(a)*rad,vx:0,vy:0,a,look:Math.floor(rand(0,48)),energy:rand(.7,1.3)};
+    });
+    pits.push({x:base,base,y,r,seedR,maxRadius,phase:rand(0,6.28),speed:rand(.45,.8),near:false,people,sway});
+  }
+  return true;
+}
+function growPit(p,dt){const goal=Math.min(p.maxRadius,p.seedR*(1+.65*pitGrowth()));p.r+=(goal-p.r)*(1-Math.exp(-dt*.9));if(p.people.length<Math.floor(p.r/4.5)){const a=rand(0,Math.PI*2);p.people.push({x:Math.cos(a)*p.r*.6,y:Math.sin(a)*p.r*.6,vx:0,vy:0,a,look:Math.floor(rand(0,48)),energy:rand(.7,1.3)});}}
+function spawnCrowdSurfer(){
+  const y=-65, drift=pitDrift(runPace());
+  if(otherSurfers.length||pits.some(p=>p.y-y<p.maxRadius+35+drift))return false;
+  const lane=pitLane??W/2, clearance=pitLaneWidth/2+26;
+  const sides=[[35,lane-clearance],[lane+clearance,W-35]].filter(([min,max])=>min<=max);
+  if(!sides.length)return false;
+  const [min,max]=sides[Math.floor(rand(0,sides.length))];
+  const base=rand(min,max);
+  otherSurfers.push({x:base,base,y,age:0,phase:rand(0,6.28),art:Math.floor(rand(0,3)),near:false});
+  nextSurferWave=elapsed+Math.max(11,19-elapsed/60);
+  return true;
+}
 let scoreTicket=null, startingScore=false;
 async function enterStage(){
   if(startingScore || !surfer || (mode!=='intro' && mode!=='over'))return;
@@ -164,10 +221,10 @@ async function enterStage(){
 function jumpFromStage(){if(mode!=='stage')return;const chosen=clamp(stageX??W/2,24,W-24);start();pits=[];mode='jumping';jumpState={x:chosen,age:0,fromY:H-45,toY:Math.max(42,H*.52)};player.x=chosen;player.y=H-45;player.lift=0;invuln=2;$('stage-jump').hidden=true;$('notice').textContent='STAGEDIVE!';beep(220,.18,'sawtooth');}
 $('stage-jump').onclick=jumpFromStage;
 
-function stepMosh(p,dt){const people=p.people||[];for(const m of people){const d=Math.hypot(m.x,m.y)||1,pace=39*m.energy;const tx=-m.y/d*pace+Math.sin(motionClock*3.2+m.look)*20,ty=m.x/d*pace+Math.cos(motionClock*3.8+m.look)*20;const force=(d-p.r*.48)*1.6;m.vx+=(tx-m.x/d*force-m.vx)*dt*3;m.vy+=(ty-m.y/d*force-m.vy)*dt*3;m.x+=m.vx*dt;m.y+=m.vy*dt;const dist=Math.hypot(m.x,m.y),limit=p.r-15;if(dist>limit){m.x*=limit/dist;m.y*=limit/dist;m.vx*=-.3;m.vy*=-.3;}m.a=Math.atan2(m.vy,m.vx)+Math.PI/2;}
+function stepMosh(p,dt){const people=p.people||[];for(const m of people){const d=Math.hypot(m.x,m.y)||1,pace=39*m.energy;const tx=-m.y/d*pace+Math.sin(motionClock*3.2+m.look)*20,ty=m.x/d*pace+Math.cos(motionClock*3.8+m.look)*20;const force=(d-p.r*.48)*1.6;m.vx+=(tx-m.x/d*force-m.vx)*dt*3;m.vy+=(ty-m.y/d*force-m.vy)*dt*3;m.x+=m.vx*dt;m.y+=m.vy*dt;const dist=Math.hypot(m.x,m.y),limit=Math.max(3,p.r-15);if(dist>limit){m.x*=limit/dist;m.y*=limit/dist;m.vx*=-.3;m.vy*=-.3;}m.a=Math.atan2(m.vy,m.vx)+Math.PI/2;}
 for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){const a=people[i],b=people[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.1;if(d<17){const nx=dx/d,ny=dy/d,push=(17-d)*.5;a.x-=nx*push;a.y-=ny*push;b.x+=nx*push;b.y+=ny*push;const impulse=18*dt;a.vx-=nx*impulse;a.vy-=ny*impulse;b.vx+=nx*impulse;b.vy+=ny*impulse;}}}
 
-function start(){otherSurfers=[];nextSurferWave=65;othersWarned=false;jumpState=null;$('stage-jump').hidden=true;motionClock=0;player.vx=0;player.vy=0;player.tilt=0;player.lift=0;player.handoff=.22;player.stroke=0;crawlTime=0;movingNow=false;facing=0;elapsed=0;score=0;hp=5;combo=1;comboTime=0;boost=0;invuln=1;dash=0;dashCooldown=0;spawnClock=0;pickClock=0;nextLevel=1;pits=[];pickups=[];particles=[];floats=[];target=null;keys={};player.x=W/2;player.y=H*.73;mode='playing';$('overlay').classList.add('hidden');$('score').textContent='000000';$('pause').textContent='Ⅱ';spawnPit(-70);health();announce('BAM! JE LIGT ERIN.');beep(160,.18,'sawtooth');}
+function start(){otherSurfers=[];nextSurferWave=65;othersWarned=false;jumpState=null;$('stage-jump').hidden=true;motionClock=0;player.vx=0;player.vy=0;player.tilt=0;player.lift=0;player.handoff=.22;player.stroke=0;crawlTime=0;movingNow=false;facing=0;elapsed=0;score=0;hp=5;combo=1;comboTime=0;boost=0;invuln=1;dash=0;dashCooldown=0;spawnClock=0;pickClock=0;nextLevel=1;pits=[];pitLane=null;pickups=[];particles=[];floats=[];target=null;keys={};player.x=W/2;player.y=H*.73;mode='playing';$('overlay').classList.add('hidden');$('score').textContent='000000';$('pause').textContent='Ⅱ';health();announce('BAM! JE LIGT ERIN.');beep(160,.18,'sawtooth');}
 function saveBest(){if(score>best){best=Math.floor(score);try{localStorage.setItem('skumic-crowdrush-best',String(best));}catch{}$('best').textContent=String(best).padStart(6,'0');}}
 function end(){window.SkumicScores.finish(scoreTicket,score);scoreTicket=null;mode='over';selectSurfer(null);$('artist-picker').hidden=false;saveBest();$('overlay').classList.remove('hidden');$('eyebrow').textContent='DE CROWD HEEFT JE TE PAKKEN';$('title').innerHTML='NOG EEN<br><span>RONDE?</span>';$('description').textContent='Score '+Math.floor(score).toLocaleString('nl-BE')+' · Beste '+best.toLocaleString('nl-BE')+' · '+Math.floor(elapsed)+' seconden';$('play').textContent='OPNIEUW SPRINGEN';beep(80,.35,'sawtooth');}
 function togglePause(){if(mode==='playing'){mode='paused';$('artist-picker').hidden=true;$('play').disabled=false;$('overlay').classList.remove('hidden');$('eyebrow').textContent='EVEN OP ADEM KOMEN';$('title').innerHTML='PAUZE<span>.</span>';$('description').textContent='De crowd wacht op je.';$('play').textContent='VERDER SURFEN';$('pause').textContent='▶';}else if(mode==='paused'){mode='playing';target=null;keys={};$('overlay').classList.add('hidden');$('pause').textContent='Ⅱ';}}
@@ -191,7 +248,7 @@ canvas.addEventListener('pointerdown',e=>{if(mode==='stage'){canvas.setPointerCa
 let motionClock=0;
 function runPace(seconds=elapsed){const x=clamp(seconds/150,0,1),rise=x*x*(3-2*x);return {crowd:28+102*rise,player:33+37*rise,motion:.65+1.0*rise,stroke:.72+.68*rise};}
 function crowdFlow(x,y,time){const wave=Math.sin(time*2.35+y*.033+x*.018),cross=Math.sin(time*3.7-x*.038+y*.012),surge=Math.sin(time*1.15+x*.021);return {x:wave*11+cross*5,y:4+surge*8+Math.cos(time*2.7+y*.027)*5,roll:wave*.065+cross*.025};}
-function update(dt){if(mode==='stage'){const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);stageX=clamp((stageX??W/2)+side*95*dt,24,W-24);player.x=stageX;player.y=H-45;motionClock+=dt*.3;return;}if(mode==='jumping'){jumpState.age+=dt;const u=clamp(jumpState.age/.95,0,1),ease=u*u*(3-2*u);motionClock+=dt*.65;scroll+=28*dt;player.x=jumpState.x;player.y=jumpState.fromY+(jumpState.toY-jumpState.fromY)*ease;player.lift=Math.sin(u*Math.PI)*12;facing=0;if(u>=1){mode='playing';jumpState=null;invuln=1.7;player.lift=1.5;spawnPit(-85);announce('BAM! DE CROWD HEEFT JE.');}return;}if(mode!=='playing')return;elapsed+=dt;const pace=runPace(),level=1+Math.floor(elapsed/20),speed=pace.crowd;motionClock+=dt*pace.motion;scroll+=speed*dt;score+=dt*(14+level*2)*(boost>0?2:1);invuln=Math.max(0,invuln-dt);boost=Math.max(0,boost-dt);dash=Math.max(0,dash-dt);dashCooldown=Math.max(0,dashCooldown-dt);comboTime-=dt;if(comboTime<=0)combo=1;
+function update(dt){if(mode==='stage'){const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);stageX=clamp((stageX??W/2)+side*95*dt,24,W-24);player.x=stageX;player.y=H-45;motionClock+=dt*.3;return;}if(mode==='jumping'){jumpState.age+=dt;const u=clamp(jumpState.age/.95,0,1),ease=u*u*(3-2*u);motionClock+=dt*.65;scroll+=28*dt;player.x=jumpState.x;player.y=jumpState.fromY+(jumpState.toY-jumpState.fromY)*ease;player.lift=Math.sin(u*Math.PI)*12;facing=0;if(u>=1){mode='playing';jumpState=null;invuln=1.7;player.lift=1.5;spawnPitWave(-85);announce('BAM! DE CROWD HEEFT JE.');}return;}if(mode!=='playing')return;elapsed+=dt;const pace=runPace(),level=1+Math.floor(elapsed/20),speed=pace.crowd;motionClock+=dt*pace.motion;scroll+=speed*dt;score+=dt*(14+level*2)*(boost>0?2:1);invuln=Math.max(0,invuln-dt);boost=Math.max(0,boost-dt);dash=Math.max(0,dash-dt);dashCooldown=Math.max(0,dashCooldown-dt);comboTime-=dt;if(comboTime<=0)combo=1;
 if(level>nextLevel){nextLevel=level;announce('LEVEL '+level+' · TEMPO OMHOOG');beep(550,.2);}
 if(noticeTime>0){noticeTime-=dt;if(noticeTime<=0)$('notice').textContent='';}
 let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);let targetDistance=Infinity;if(target){dx=target.x-player.x;dy=target.y-player.y;targetDistance=Math.hypot(dx,dy);if(targetDistance<7){dx=0;dy=0;}else{dx/=targetDistance;dy/=targetDistance;}}const mag=Math.hypot(dx,dy);if(mag>1){dx/=mag;dy/=mag;}
@@ -207,9 +264,30 @@ const grip=1-Math.exp(-dt*(movingNow?7.5:4.2));player.vx+=(wantedX-player.vx)*gr
 const boundX=clamp(player.x,20,W-20),boundY=clamp(player.y,50,H-22);if(boundX!==player.x)player.vx*=.25;if(boundY!==player.y)player.vy*=.25;player.x=boundX;player.y=boundY;
 player.tilt+=(flow.roll-player.tilt)*(1-Math.exp(-dt*4));player.lift*=Math.exp(-dt*4.8);
 
-if(elapsed>=65&&!othersWarned){othersWarned=true;announce('LET OP · ANDERE CROWDSURFERS');}const surferDue=elapsed>=nextSurferWave;if(surferDue)spawnCrowdSurfer();spawnClock+=dt;if(!surferDue&&!otherSurfers.length&&spawnClock>Math.max(1.4,2.8-level*.1)){spawnClock=0;spawnPit();}pickClock+=dt;if(pickClock>2.3){pickClock=0;pickups.push({x:rand(30,W-30),y:-25,kind:Math.random()<.26?'health':Math.random()<.3?'boost':'point',a:rand(0,6.28)});}
-for(const p of pits){growPit(p,dt);stepMosh(p,dt*pace.motion);p.y+=(p.approach||speed)*dt;p.phase+=dt*p.speed*pace.motion;p.x=clamp(p.base+Math.sin(p.phase)*(p.sway??Math.min(8,W*.025)),p.r+20,W-p.r-20);const d=Math.hypot(player.x-p.x,player.y-p.y);if(d<p.r*.76+7&&invuln<=0){hp--;health();const pushDist=Math.max(1,d);player.vx+=(player.x-p.x)/pushDist*30;player.vy+=(player.y-p.y)/pushDist*30;player.tilt+=.15;invuln=1.5;combo=1;boost=0;burst(player.x,player.y,'#ff658f',24);float(player.x,player.y-30,'−1 HEALTH','#ff658f');beep(90,.22,'square');if(hp<=0){end();return;}}if(!p.near&&p.y>player.y+p.r+20){p.near=true;if(Math.abs(p.x-player.x)<p.r+44){combo=Math.min(8,combo+1);comboTime=4;score+=100*combo*(boost>0?2:1);float(player.x,player.y-35,'CLOSE! ×'+combo,'#dcf105');beep(500+combo*50,.08);}}}
-for(const q of otherSurfers){q.age+=dt;q.y+=q.speed*dt;q.x=clamp(q.base+Math.sin(q.phase+q.age*1.1)*5,25,W-25);const contact=Math.hypot((q.x-player.x)/18,(q.y-player.y)/27);if(contact<1&&invuln<=0){hp--;health();invuln=1.5;combo=1;boost=0;player.vx+=(player.x<q.x?-25:25);burst(player.x,player.y,'#ffa2b7',14);float(player.x,player.y-26,'BOTSING −1','#ffa2b7');if(hp<=0){end();return;}}if(!q.near&&q.y>player.y+35){q.near=true;score+=180*(boost>0?2:1);float(player.x,player.y-25,'SURFER ONTWEKEN +180','#eac8ff');}}otherSurfers=otherSurfers.filter(q=>q.y<H+65);
+if(elapsed>=65&&!othersWarned){othersWarned=true;announce('LET OP · ANDERE CROWDSURFERS');}
+const surferDue=elapsed>=nextSurferWave;
+if(surferDue)spawnCrowdSurfer();
+spawnClock+=dt;
+const waveInterval=Math.max(.9,2.75-level*.21);
+if(!surferDue&&spawnClock>waveInterval){
+  spawnClock=spawnPitWave()?0:waveInterval-.25;
+}
+pickClock+=dt;if(pickClock>2.3){pickClock=0;pickups.push({x:rand(30,W-30),y:-25,kind:Math.random()<.26?'health':Math.random()<.3?'boost':'point',a:rand(0,6.28)});}
+const drift=pitDrift(pace);
+for(const p of pits){growPit(p,dt);stepMosh(p,dt*pace.motion);p.y+=drift*dt;p.phase+=dt*p.speed*pace.motion;p.x=clamp(p.base+Math.sin(p.phase)*p.sway,p.r+20,W-p.r-20);const d=Math.hypot(player.x-p.x,player.y-p.y);if(d<p.r*.76+7&&invuln<=0){hp--;health();const pushDist=Math.max(1,d);player.vx+=(player.x-p.x)/pushDist*30;player.vy+=(player.y-p.y)/pushDist*30;player.tilt+=.15;invuln=1.5;combo=1;boost=0;burst(player.x,player.y,'#ff658f',24);float(player.x,player.y-30,'−1 HEALTH','#ff658f');beep(90,.22,'square');if(hp<=0){end();return;}}if(!p.near&&p.y>player.y+p.r+20){p.near=true;if(Math.abs(p.x-player.x)<p.r+44){combo=Math.min(8,combo+1);comboTime=4;score+=100*combo*(boost>0?2:1);float(player.x,player.y-35,'CLOSE! ×'+combo,'#dcf105');beep(500+combo*50,.08);}}}
+for(const q of otherSurfers){
+  q.age+=dt;q.y+=drift*dt;q.x=clamp(q.base+Math.sin(q.phase+q.age*1.1)*5,25,W-25);
+  const contact=Math.hypot((q.x-player.x)/18,(q.y-player.y)/27);
+  if(contact<1&&invuln<=0){
+    hp--;health();invuln=1.5;combo=1;boost=0;player.vx+=(player.x<q.x?-25:25);
+    burst(player.x,player.y,'#ffa2b7',14);float(player.x,player.y-26,'BOTSING −1','#ffa2b7');
+    if(hp<=0){end();return;}
+  }
+  if(!q.near&&q.y>player.y+35){
+    q.near=true;score+=180*(boost>0?2:1);float(player.x,player.y-25,'SURFER ONTWEKEN +180','#eac8ff');
+  }
+}
+otherSurfers=otherSurfers.filter(q=>q.y<H+65);
 pits=pits.filter(p=>p.y<H+p.r+30);for(const p of pickups){p.y+=speed*dt;p.a+=dt*3;if(Math.hypot(p.x-player.x,p.y-player.y)<28){p.dead=true;let txt,col;if(p.kind==='health'){hp=Math.min(5,hp+1);health();score+=50*(boost>0?2:1);txt='+ HEALTH';col='#dcf105';}else if(p.kind==='boost'){boost=8;txt='DOUBLE POINTS · 8s';col='#ff8cc4';}else{combo=Math.min(8,combo+1);comboTime=4;const points=150*combo*(boost>0?2:1);score+=points;txt='+'+points+' · BIER';col='#e7c2ff';}burst(p.x,p.y,col);float(p.x,p.y-20,txt,col);beep(800,.12);}}pickups=pickups.filter(p=>!p.dead&&p.y<H+30);$('score').textContent=String(Math.floor(score)).padStart(6,'0');
 for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}particles=particles.filter(p=>p.life>0);for(const f of floats){f.y-=35*dt;f.life-=dt;}floats=floats.filter(f=>f.life>0);}
 function circle(x,y,r,c){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();}

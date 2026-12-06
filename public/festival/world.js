@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { barSides, benches, clearOfTravelRoutes, drinkReady, festivalBar, festivalFences, hiddenAreaAt, lanterns, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
+import { barSides, benches, clearOfTravelRoutes, drinkReady, festivalBar, festivalFences, hiddenAreaAt, lanterns, mainGateFence, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
@@ -19,7 +19,7 @@ import { createPerformer } from './performer-model.js';
 import { createFestivalAtmosphere } from './console-lighting.js';
 import { managerSeat, onBackstageGround } from './backstage-layout.js';
 import { addBackstage } from './backstage.js';
-import { onParkingGround, parkingGate, tourManagerAnchor } from './parking-layout.js';
+import { onParkingGround, tourManagerAnchor } from './parking-layout.js';
 import { addLawnDetails } from './lawns.js';
 import { addParking } from './parking.js';
 import { addVip } from './vip.js';
@@ -32,6 +32,7 @@ import { createWheelCabin } from './wheel-cabin.js';
 import { addSecurityModels } from './security-model.js';
 import { merchStand } from './merch-layout.js';
 import { addMerchStand } from './merch-stand.js';
+import { addConstructionFence } from './construction-fence.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -342,23 +343,8 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     prop(rock, '#3c4e52', x, .35, z, size, 1.2, 1.4, variant);
   }
 
-  function railing(startX, startZ, endX, endZ, color, segments) {
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
-      const x = THREE.MathUtils.lerp(startX, endX, t);
-      const z = THREE.MathUtils.lerp(startZ, endZ, t);
-      prop(post, '#424b54', x, .89, z, .21, 1.78, .21);
-      prop(post, color, x, 1.82, z, .27, .09, .27, 0, 0, true);
-    }
-    beam(color, startX, 1.45, startZ, endX, 1.45, endZ, .10);
-    beam('#44565b', startX, .49, startZ, endX, .49, endZ, .09);
-  }
-
-  for (const [x, z, endX, endZ, spans] of festivalFences) {
-    railing(x, z, endX, endZ, z === 43 && endZ === 43 ? '#7b827e' : '#65797b', spans);
-  }
-  prop(post, '#424b54', parkingGate.right, .89, 43, .21, 1.78, .21);
-  prop(post, '#b9be91', parkingGate.right, 1.82, 43, .27, .09, .27, 0, 0, true);
+  addConstructionFence(THREE, scene, festivalFences, { name: 'Festival perimeter', covered: true });
+  addConstructionFence(THREE, scene, [mainGateFence], { name: 'Closed city gate' });
 
   const bulbs = [];
   for (const [x, z] of lanterns) {

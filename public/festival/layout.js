@@ -5,15 +5,17 @@ import { barberFloorAt, barberGate, barberStairs, reachesBarberStairs } from './
 import { campingLane, campingSolids, inCamping, onCampingGround } from './camping-layout.js';
 import { merchCanopy, merchFixtures, merchStand } from './merch-layout.js';
 import { clearOfParkPaths, clearOfTownPavement, townBounds, townSolids } from './surroundings.js';
+import { constructionFenceHeight } from './construction-fence.js';
 
 export const grounds = { minX: -51, maxX: 51, minZ: -43, maxZ: 43 };
 export const entrance = { x: -1.2, z: 26 };
 export const mainGate = { left: parkingGate.right, right: 5, z: grounds.maxZ };
+export const mainGateFence = [mainGate.left, mainGate.z, mainGate.right, mainGate.z];
 export const festivalFences = [
-  [-51, -43, rearGate.left, -43, 15], [rearGate.right, -43, 51, -43, 10],
-  [51, -43, 51, 43, 22], [-51, -43, -51, vipGate.north, 21], [-51, vipGate.south, -51, 43, 1],
-  [-51, 43, parkingGate.left, 43, 12], [mainGate.right, 43, 51, 43, 12],
-  [vipStairs.right, vipGate.north, -51, vipGate.north, 2],
+  [-51, -43, rearGate.left, -43], [rearGate.right, -43, 51, -43],
+  [51, -43, 51, 43], [-51, -43, -51, vipGate.north], [-51, vipGate.south, -51, 43],
+  [-51, 43, parkingGate.left, 43], [mainGate.right, 43, 51, 43],
+  [vipStairs.right, vipGate.north, -51, vipGate.north],
 ];
 export const wheel = { x: -33, z: -17.8, width: 17.6, depth: 6.4, gap: 3 };
 const wheelFront = wheel.z + wheel.depth / 2;
@@ -30,7 +32,7 @@ export const venues = [
     id: 'crowd', title: 'Crowd Surfing', type: 'Crowdsurf arcade',
     color: '#c9fa79', cover: '/skumic/assets/crowd-surfing.webp',
     x: 0, z: -31, width: 24, depth: 12, signHeight: 10.6,
-    doorX: 0, doorZ: -20, url: '/skumic/games/crowd-surfing/index.html?v=mobile-portrait-1',
+    doorX: 0, doorZ: -20, url: '/skumic/games/crowd-surfing/index.html?v=moshpit-waves-1',
   },
   {
     id: 'fighters', title: 'Stage Fighters', type: 'Meppn, detsn & dokkn',
@@ -42,13 +44,13 @@ export const venues = [
     id: 'rave', title: 'Rave Rush', type: 'Bluvn goan met Skumic',
     color: '#c4b0ff', cover: '/skumic/assets/bluvn.webp',
     x: 33, z: 0, width: 20, depth: 13, signHeight: 8.8,
-    doorX: 33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/games/bluvn-goan/?v=rave-laser-1',
+    doorX: 33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/games/bluvn-goan/?v=rave-landscape-1',
   },
   {
     id: 'dixie', title: 'Dixie Dash', type: 'Drum-’n-bass arcade',
     color: '#ffa6d3', cover: '/skumic/assets/dixie-dash.webp',
     x: -15, z: 32, width: 13, depth: 7, signHeight: 6.2,
-    doorX: -15, doorZ: 38.5, url: '/skumic/games/dixie-dash/index.html?v=mobile-portrait-1',
+    doorX: -15, doorZ: 38.5, url: '/skumic/games/dixie-dash/index.html?v=dixie-refills-1',
   },
 ];
 
@@ -165,8 +167,8 @@ export const solids = [
   ...lanterns.map(([x, z]) => bounds(x, z, 0.65, 0.65, 5.74)),
   ...trees.map(([x, z, size]) => bounds(x, z, size * .21, size * .21, size)),
   bounds(-6, 41, 1.25, 1.25, 4.88), bounds(6, 41, 1.25, 1.25, 4.88),
-  ...festivalFences.map(([x, z, endX, endZ]) =>
-    bounds((x + endX) / 2, (z + endZ) / 2, Math.abs(endX - x) + .18, Math.abs(endZ - z) + .18, 1.83)),
+  ...[...festivalFences, mainGateFence].map(([x, z, endX, endZ]) =>
+    bounds((x + endX) / 2, (z + endZ) / 2, Math.abs(endX - x) + .18, Math.abs(endZ - z) + .18, constructionFenceHeight)),
   ...backstageSolids,
   ...parkingSolids,
   ...campingSolids,
@@ -225,13 +227,10 @@ export function inTown(x, z) {
 }
 
 function onWalkableGround(x, z, allowHiddenAreas) {
-  if (insideFestival(x, z) || inTown(x, z)) return true;
-  if (allowHiddenAreas && onHiddenGround(x, z)) return true;
-  return z >= mainGate.z - walkRadius && z <= mainGate.z && x > mainGate.left && x < mainGate.right;
+  return insideFestival(x, z) || (allowHiddenAreas && onHiddenGround(x, z));
 }
 
-export function canWalk(x, z, allowHiddenAreas = false) {
-  if (!onWalkableGround(x, z, allowHiddenAreas)) return false;
+function clearsObstacles(x, z, allowHiddenAreas) {
   return !solids.some(solid => {
     if (solid === merchRoof) return false;
     if (solid === wheelFootprint && allowHiddenAreas &&
@@ -239,6 +238,14 @@ export function canWalk(x, z, allowHiddenAreas = false) {
     const { left, right, back, front } = solid;
     return x + walkRadius > left && x - walkRadius < right && z + walkRadius > back && z - walkRadius < front;
   });
+}
+
+export function canWalk(x, z, allowHiddenAreas = false) {
+  return onWalkableGround(x, z, allowHiddenAreas) && clearsObstacles(x, z, allowHiddenAreas);
+}
+
+export function canTownResidentWalk(x, z) {
+  return inTown(x, z) && clearsObstacles(x, z, false);
 }
 
 const expanded = ({ left, right, back, front }) => ({

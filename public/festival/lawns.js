@@ -1,4 +1,4 @@
-import { canWalk, clearOfTravelRoutes, hiddenAreaAt, inTown, solids } from './layout.js';
+import { canTownResidentWalk, canWalk, clearOfTravelRoutes, hiddenAreaAt, inTown, solids } from './layout.js';
 import { cityBlocks } from './surroundings.js';
 
 const parkBlocks = cityBlocks.filter(block => block.type === 'park');
@@ -31,7 +31,7 @@ const floralColors = [
 ];
 
 function freeLawn(x, z, radius) {
-  return clearOfTravelRoutes(x, z, radius) && !hiddenAreaAt(x, z) && canWalk(x, z) &&
+  return clearOfTravelRoutes(x, z, radius) && !hiddenAreaAt(x, z) && (canWalk(x, z) || canTownResidentWalk(x, z)) &&
     !solids.some(({ left, right, back, front }) =>
       x + radius > left && x - radius < right && z + radius > back && z - radius < front);
 }

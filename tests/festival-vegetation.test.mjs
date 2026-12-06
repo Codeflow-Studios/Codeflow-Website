@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from '../public/festival/vendor/three.module.min.js';
-import { canWalkBetween, clearOfTravelRoutes, inTown } from '../public/festival/layout.js';
+import { canTownResidentWalk, canWalk, canWalkBetween, clearOfTravelRoutes, inTown, mainGate, movePlayer } from '../public/festival/layout.js';
+import { campingGate } from '../public/festival/camping-layout.js';
+import { parkingGate } from '../public/festival/parking-layout.js';
 import { addLawnDetails, flowerPatches, picnicLawns } from '../public/festival/lawns.js';
 import { createPaintball } from '../public/festival/paintball.js';
 import { addScenery } from '../public/festival/scenery.js';
@@ -80,10 +82,14 @@ test('picnic visitors move, stop to gather, and leave again across clear grass',
   const game = createPaintball(() => {});
   const visitors = game.walkers.filter(walker => walker.picnic);
   assert.equal(visitors.length, picnicLawns.length * 2);
-  const point = ([x, z]) => ({ x, z });
-  for (const { route } of picnicLawns) {
+  for (const { route, town } of picnicLawns) {
     route.forEach(([x, z], i) => {
-      assert.ok(canWalkBetween({ x, z }, point(route[(i + 1) % route.length]), false));
+      const [nextX, nextZ] = route[(i + 1) % route.length];
+      if (town) {
+        for (let step = 0; step <= 20; step++) {
+          assert.ok(canTownResidentWalk(x + (nextX - x) * step / 20, z + (nextZ - z) * step / 20));
+        }
+      } else assert.ok(canWalkBetween({ x, z }, { x: nextX, z: nextZ }, false));
     });
   }
   const paused = new Set(), resumed = new Set();
@@ -98,4 +104,24 @@ test('picnic visitors move, stop to gather, and leave again across clear grass',
     }
   }
   assert.equal(resumed.size, visitors.length);
+});
+
+test('the city gate blocks player movement while the parking and camping passages stay open', () => {
+  const { z } = mainGate;
+  const x = (mainGate.left + mainGate.right) / 2;
+  assert.ok(canTownResidentWalk(x, z + 1.5));
+  for (const hiddenAreas of [false, true]) {
+    const player = { x, z: z - 1.5 };
+    assert.ok(canWalk(player.x, player.z, hiddenAreas));
+    assert.equal(canWalkBetween(player, { x, z: z + 1.5 }, hiddenAreas), false);
+    for (let step = 0; step < 20; step++) movePlayer(player, x, player.z + .16, hiddenAreas);
+    assert.ok(player.z < z);
+    for (const [cityX, cityZ] of [[-60, -26], [60, 12], [0, -50], [24, 76]]) {
+      assert.equal(canWalk(cityX, cityZ, hiddenAreas), false);
+    }
+  }
+  for (const [gate, gateZ] of [[parkingGate, z], [campingGate, campingGate.z]]) {
+    const x = (gate.left + gate.right) / 2;
+    assert.ok(canWalkBetween({ x, z: gateZ - 1.5 }, { x, z: gateZ + 1.5 }, true));
+  }
 });

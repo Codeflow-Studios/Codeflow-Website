@@ -7,7 +7,8 @@ export const arcadeGames = {
   crowd: { title: 'Crowd Surfing', unit: 'punten', maxPerSecond: 3000, bonus: 10_000, growth: 0.1 },
   fighters: { title: 'Stage Fighters', unit: 'gewonnen CPU-matches', maxPerSecond: 1, bonus: 1 },
   rave: { title: 'Rave Rush', unit: 'punten', maxPerSecond: 1600, bonus: 3500 },
-  dixie: { title: 'Dixie Dash', unit: 'punten', maxPerSecond: 460, bonus: 2100 },
+  // A full pot immediately respawns, so the estimate includes continuous fills and door bonuses.
+  dixie: { title: 'Dixie Dash', unit: 'punten', maxPerSecond: 680, bonus: 2100 },
 };
 const base = '/api/skumic-scores';
 const day = 86_400_000;

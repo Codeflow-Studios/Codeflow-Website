@@ -1,5 +1,6 @@
 import { createCrowd } from './crowd-models.js';
 import { hiddenAreaAt } from './layout.js';
+import { merchCounter, merchDisplay, merchStand } from './merch-layout.js';
 
 const W = 36, H = 52;
 const ink = '#202334';
@@ -281,7 +282,16 @@ function createAudience() {
   fans(-8.7, -21.7, 3, 5, 2); fans(8.2, -22.1, 3, 5, 0);
   fans(-25.2, 8.2, 2, 3, 1); fans(-40.3, 8.6, 2, 3, 3);
   fans(25.3, 8.2, 2, 3, 5); fans(40.2, 9, 2, 3, 6);
-  fans(-24.5, 24.4, 1, 3, 3); fans(23.2, 25.3, 1, 3, 2);
+  fans(-24.5, 24.4, 1, 3, 3);
+  const staffStart = actors.length;
+  const counterBack = merchCounter.z - merchCounter.depth / 2;
+  const displayFront = merchDisplay.z + merchDisplay.depth / 2;
+  fans(merchStand.x, merchStand.z - (counterBack + displayFront) / 2, 1, 3, 2);
+  actors.slice(staffStart).forEach((actor, index) => {
+    actor.x = merchStand.x + (index - 1) * 1.86;
+    actor.y = .10;
+    actor.heading = Math.PI;
+  });
   for (const [x, z, outfit] of [[-4.6, -28.1, 9], [4.4, -29, 10], [33, -1.3, 9]]) {
     actors.push({ x, z, y: .855, heading: -.1, size: 2.65, outfit, phase: random() * 4 });
   }

@@ -1,4 +1,4 @@
-import { canWalk, entrance, hiddenAreaAt, inTown, playerFloorHeight, solids } from './layout.js';
+import { canTownResidentWalk, canWalk, entrance, hiddenAreaAt, playerFloorHeight, solids } from './layout.js';
 import { dropWalker, stepRagdoll } from './ragdoll.js';
 import { managerSeat } from './backstage-layout.js';
 import { createTourManager } from './tour-manager-motion.js';
@@ -131,8 +131,8 @@ export function createPaintball(onHit, reduceMotion = false, security) {
       lawnPause: 0,
     }))),
   ];
-  const canWalkHere = (walker, x, z) => hiddenAreaAt(x, z) === walker.area &&
-    (!walker.town || inTown(x, z)) && canWalk(x, z, walker.area !== null);
+  const canWalkHere = (walker, x, z) => walker.town ? canTownResidentWalk(x, z) :
+    hiddenAreaAt(x, z) === walker.area && canWalk(x, z, walker.area !== null);
   const balls = [];
   const bursts = [];
   const capsules = [];

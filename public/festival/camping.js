@@ -2,6 +2,7 @@ import { campingDealer, campingLamps, campingLane, campingRails, campsite, campi
 import { managerReactionTime } from './paintball.js';
 import { addAreaCharacters } from './characters.js';
 import { clearOfTravelRoutes } from './layout.js';
+import { addConstructionFence } from './construction-fence.js';
 
 const profiles = {
   ridge: [[-.5, 0], [-.43, .30], [0, 1], [.43, .30], [.5, 0]],
@@ -92,17 +93,7 @@ export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers)
     group.add(mesh);
   }
 
-  // Low rails use the same two rails and capped posts as the festival perimeter.
-  for (const [x1, z1, x2, z2] of campingRails) {
-    const intervals = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 3.55);
-    for (let i = 0; i <= intervals; i++) {
-      const t = i / intervals, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
-      part(yard, cylinder, '#424b54', x, .89, z, .21, 1.78, .21);
-      part(yard, cylinder, '#808c85', x, 1.82, z, .27, .09, .27, true);
-    }
-    rod(yard, '#737e7d', [x1, 1.45, z1], [x2, 1.45, z2], .103);
-    rod(yard, '#44565b', [x1, .49, z1], [x2, .49, z2], .085);
-  }
+  addConstructionFence(THREE, yard, campingRails, { name: 'Camping perimeter' });
 
   const pathMap = canvasTexture(168, 96, (ctx, w, h) => {
     for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {

@@ -1,3 +1,5 @@
+import { constructionFenceHeight } from './construction-fence.js';
+
 export const campingGate = { left: -27.28, right: -23.52, z: 65 };
 export const campsite = { left: -61.8, right: -11.2, north: 70.7, south: 101.5 };
 export const campingLane = { left: campingGate.left, right: campingGate.right, north: campingGate.z, south: campsite.north };
@@ -48,7 +50,8 @@ function solid(x, z, width, depth, top) {
   return { left: x - width / 2, right: x + width / 2, back: z - depth / 2, front: z + depth / 2, top };
 }
 export const campingSolids = [
-  ...campingRails.map(([x1, z1, x2, z2]) => solid((x1 + x2) / 2, (z1 + z2) / 2, Math.abs(x2 - x1) + .22, Math.abs(z2 - z1) + .22, 1.83)),
+  ...campingRails.map(([x1, z1, x2, z2]) => solid((x1 + x2) / 2, (z1 + z2) / 2,
+    Math.abs(x2 - x1) + .22, Math.abs(z2 - z1) + .22, constructionFenceHeight)),
   ...campingTents.filter(tent => !tent.open).map(({ x, z, width, depth, height }) => solid(x, z, width, depth, height)),
   ...campingLamps.map(([x, z]) => solid(x, z, .60, .60, 5.4)),
   ...[-1, 1].map(side => solid(groupieTent.x + side * (groupieTent.width / 2 - .40), groupieTent.z, .47, groupieTent.depth - .10, 2.6)),

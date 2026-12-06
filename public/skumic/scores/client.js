@@ -79,9 +79,7 @@
       dialog.setAttribute('aria-labelledby', 'sk-score-heading');
       dialog.innerHTML = '<form>' +
         '<h2 id="sk-score-heading">Speel voor de top</h2>' +
-        '<p>' + (festivalStart
-          ? 'Meld je één keer aan voor alle vier de games op het festival.'
-          : 'Voor topspelers zijn er prijzen te winnen.') + '</p>' +
+        (festivalStart ? '' : '<p>Voor topspelers zijn er prijzen te winnen.</p>') +
         '<label for="sk-score-email">E-mailadres</label>' +
         '<input id="sk-score-email" type="email" name="email" placeholder="jij@voorbeeld.be" autocomplete="email" maxlength="254" required>' +
         '<label for="sk-score-name">Spelersnaam</label>' +
