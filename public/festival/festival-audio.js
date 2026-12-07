@@ -3,6 +3,13 @@ import { prepareSoundEffects } from './sound-effects.js';
 const crowdFile = 'crowd-loop.mp3?v=december-crowd-1';
 const magicFile = 'magic.wav';
 const clipCount = 7;
+const discoveryFiles = new Map([
+  ['tour', 'discovery-tour.mp3'],
+  ['manager', 'discovery-manager.mp3'],
+  ['pr', 'discovery-pr.mp3'],
+  ['booking', 'discovery-booking.mp3'],
+  ['groupie', 'discovery-groupie.mp3'],
+]);
 
 export function createFestivalAudio() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -107,6 +114,7 @@ export function createFestivalAudio() {
       if (!context) return;
       await Promise.allSettled([
         load(crowdFile), load(magicFile),
+        ...Array.from(discoveryFiles.values(), load),
         ...Array.from({ length: clipCount }, (_, index) => load(`drink-${index + 1}.mp3`)),
       ]);
     })().catch(() => {});
@@ -117,7 +125,7 @@ export function createFestivalAudio() {
     addEventListener(event, () => { if (active) void unlock(); }, { capture: true, passive: true });
   }
 
-  function playEffect(name, level = 1, speed = 1, buffer = effects?.[name]) {
+  function playEffect(name, level = 1, speed = 1, buffer = effects?.[name], when = 0) {
     if (!buffer || context.state !== 'running' || !active) return;
     const gainNode = context.createGain();
     gainNode.gain.value = level * (magic ? .4 : 1);
@@ -125,8 +133,22 @@ export function createFestivalAudio() {
     const node = source(buffer, gainNode);
     node.playbackRate.value = speed;
     node.onended = () => { node.disconnect(); gainNode.disconnect(); };
-    node.start();
+    node.start(when);
     return node;
+  }
+
+  async function playDiscovery(id) {
+    const horn = playEffect('horn', .62);
+    if (!horn) return 0;
+    const hornEnd = context.currentTime + horn.buffer.duration;
+    const file = discoveryFiles.get(id);
+    if (!file) return horn.buffer.duration;
+    try {
+      const buffer = await load(file);
+      const start = Math.max(hornEnd, context.currentTime);
+      const clip = playEffect(null, .76, 1, buffer, start);
+      return clip ? start - context.currentTime + buffer.duration : horn.buffer.duration;
+    } catch { return horn.buffer.duration; }
   }
 
   function footstep(style, wood) {
@@ -199,7 +221,7 @@ export function createFestivalAudio() {
   }
 
   return {
-    preload, unlock, playEffect, footstep, setActive, playDrink, playMagic,
+    preload, unlock, playEffect, playDiscovery, footstep, setActive, playDrink, playMagic,
     get context() { return context; },
   };
 }

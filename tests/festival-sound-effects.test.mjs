@@ -17,11 +17,11 @@ test('startup stages all effects before the first trusted gesture and does not f
       return { duration: size / rate, getChannelData: () => samples };
     }
     createBufferSource() {
-      return { connect() {}, disconnect() {}, playbackRate: {}, start() { started.push(this); } };
+      return { connect() {}, disconnect() {}, playbackRate: {}, start(when) { this.when = when; started.push(this); } };
     }
     async decodeAudioData(file) {
       decoded.push(file);
-      return { duration: 1 };
+      return { duration: 1, file };
     }
     async resume() { this.state = 'running'; }
   }
@@ -42,7 +42,7 @@ test('startup stages all effects before the first trusted gesture and does not f
   assert.equal(sound.context.state, 'suspended');
   assert.equal(started.length, 0);
   assert.deepEqual(fetched.toSorted(), decoded.toSorted());
-  assert.equal(decoded.length, 9);
+  assert.equal(decoded.length, 14);
   await sound.unlock();
   sound.setActive(true);
   for (const key of ['pour', 'sip', 'shot', 'splat', 'fall', 'retch', 'cabin', 'horn']) {
@@ -54,7 +54,19 @@ test('startup stages all effects before the first trusted gesture and does not f
   }
   await sound.playDrink();
   assert.equal(started.length, 18);
-  assert.equal(fetched.length, 9);
+  for (const id of ['tour', 'manager', 'pr', 'booking', 'groupie']) {
+    assert.equal(await sound.playDiscovery(id), 1.45);
+    const [horn, clip] = started.slice(-2);
+    assert.equal(clip.buffer.file, `discovery-${id}.mp3`);
+    assert.equal(clip.when, horn.buffer.duration);
+  }
+  const before = started.length;
+  assert.equal(await sound.playDiscovery('digital'), .45);
+  assert.equal(started.length, before + 1);
+  sound.setActive(false);
+  assert.equal(await sound.playDiscovery('manager'), 0);
+  assert.equal(started.length, before + 1);
+  assert.equal(fetched.length, 14);
 });
 
 test('a paintball ragdoll reports a single major ground impact after the shot', () => {
