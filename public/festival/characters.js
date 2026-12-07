@@ -1,5 +1,6 @@
 import { createCrowd } from './crowd-models.js';
 import { hiddenAreaAt } from './layout.js';
+import { merchCounter, merchDisplay, merchStand } from './merch-layout.js';
 
 const W = 36, H = 52;
 const ink = '#202334';
@@ -23,9 +24,16 @@ const outfits = [
   ['#a3a56a', '#6d7b5c', '#d5d29b', '#3d4155', 'cap', '#656081', 0],
   ['#66c6bb', '#438b90', '#a5edde', '#34374c', 'mic', '#555076', 2],
   ['#dc8277', '#96596a', '#edbaa2', '#353d58', 'guitar', '#573e45', 3],
+  ['#692843', '#2d1932', '#efa865', '#252333', 'mic', '#412939', 2],
+  ['#242730', '#1b1b29', '#cc7997', '#343345', 'guitar', '#4b3546', 3],
+  ['#a8b7d2', '#3b3a56', '#f5e5f5', '#525475', 'mic', '#8d5d90', 1],
+  ['#266e69', '#242e42', '#e69aa6', '#303549', 'guitar', '#473649', 1],
+  ['#4e3267', '#2d203d', '#efc07d', '#29263e', 'mic', '#252740', 0],
+  ['#6b466d', '#2a2036', '#a8f3dc', '#2d2c49', 'curls', '#433054', 3],
   ['#2d303c', '#232330', '#525563', '#323440', 'matar', '#252733', 3],
 ];
 const artistRows = { gauthier: 0, matar: outfits.length - 1 };
+export const backstageOutfits = [11, 12, 13, 14, 15, 16];
 
 const palette = new Map();
 const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
@@ -39,7 +47,7 @@ function rgba(hex) {
 }
 
 // An integer scanline painter keeps the silhouette, seams and highlights on the same pixel grid.
-function drawCharacter(outfit, direction, frame, index) {
+function drawCharacter(outfit, direction, frame, index, running = false) {
   const pixels = new Uint32Array(W * H);
   const [coat, shade, light, denim, hat, hatColor, skinIndex] = outfit;
   const [skinShade, skin, skinLight] = skinTones[skinIndex];
@@ -50,7 +58,7 @@ function drawCharacter(outfit, direction, frame, index) {
   const stage = hat === 'mic' || hat === 'guitar';
   const stride = moving ? [1, 0, -1, 0][frame] : 0;
   const passing = frame === 1 ? 1 : frame === 3 ? -1 : 0;
-  const bounce = moving && frame % 2 === 1 ? -1 : 0;
+  const bounce = moving && frame % 2 === 1 ? (running ? -2 : -1) : 0;
   const cheers = !artist && !stage && index % 3 === 1;
   let oy = 0;
   function dot(x, y, color) {
@@ -90,9 +98,10 @@ function drawCharacter(outfit, direction, frame, index) {
   function leg(sign, far) {
     const hip = side ? 17 + sign : 18 + sign * 4;
     const lifted = passing === sign;
-    const knee = hip + (side ? sign * stride * 3 + (lifted ? 2 : 0) : sign);
+    const knee = hip + (side ? sign * stride * 3 + (lifted ? 2 : 0) : sign + (running ? sign * stride * 3 : 0));
     const foot = knee + (side ? sign * stride * 3 - (lifted ? 4 : 0) : 0);
-    const footY = 47 - (lifted ? 3 : side ? (sign * stride < 0 ? 2 : 0) : Math.max(0, sign * stride) * 3);
+    const lift = lifted ? 3 : side ? (sign * stride < 0 ? 2 : 0) : Math.max(0, sign * stride) * 3;
+    const footY = 47 - lift * (running ? 2 : 1);
     poly([[hip - 3,29],[hip + 3,29],[knee + 3,36],[foot + 2,footY - 1],[foot - 2,footY - 1],[knee - 3,39]], far ? '#343949' : denim);
     line(hip - 1, 32, knee - 2, 38, far ? '#434857' : '#63717c');
     line(knee - 2, 40, foot - 2, footY - 3, '#535b68');
@@ -243,12 +252,15 @@ function drawCharacter(outfit, direction, frame, index) {
 export function createFlatArtistSprites() {
   const result = {};
   for (const [artist, index] of Object.entries(artistRows)) {
-    const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
-    const ctx = canvas.getContext('2d');
-    const pose = ctx.createImageData(W, H);
-    new Uint32Array(pose.data.buffer).set(drawCharacter(outfits[index], 0, 4, index));
-    ctx.putImageData(pose, 0, 0);
-    result[artist] = canvas;
+    const render = (frame, running) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+      const ctx = canvas.getContext('2d');
+      const pose = ctx.createImageData(W, H);
+      new Uint32Array(pose.data.buffer).set(drawCharacter(outfits[index], 0, frame, index, running));
+      ctx.putImageData(pose, 0, 0);
+      return canvas;
+    };
+    result[artist] = { idle: render(4, false), sprint: [0, 1, 2, 3].map(frame => render(frame, true)) };
   }
   return result;
 }
@@ -270,7 +282,16 @@ function createAudience() {
   fans(-8.7, -21.7, 3, 5, 2); fans(8.2, -22.1, 3, 5, 0);
   fans(-25.2, 8.2, 2, 3, 1); fans(-40.3, 8.6, 2, 3, 3);
   fans(25.3, 8.2, 2, 3, 5); fans(40.2, 9, 2, 3, 6);
-  fans(-24.5, 24.4, 1, 3, 3); fans(23.2, 25.3, 1, 3, 2);
+  fans(-24.5, 24.4, 1, 3, 3);
+  const staffStart = actors.length;
+  const counterBack = merchCounter.z - merchCounter.depth / 2;
+  const displayFront = merchDisplay.z + merchDisplay.depth / 2;
+  fans(merchStand.x, merchStand.z - (counterBack + displayFront) / 2, 1, 3, 2);
+  actors.slice(staffStart).forEach((actor, index) => {
+    actor.x = merchStand.x + (index - 1) * 1.86;
+    actor.y = .10;
+    actor.heading = Math.PI;
+  });
   for (const [x, z, outfit] of [[-4.6, -28.1, 9], [4.4, -29, 10], [33, -1.3, 9]]) {
     actors.push({ x, z, y: .855, heading: -.1, size: 2.65, outfit, phase: random() * 4 });
   }
@@ -300,6 +321,56 @@ export function createFlatWalkerSprites(walkers) {
 
 export function addAreaCharacters(THREE, group, actors, reduceMotion) {
   return createCrowd(THREE, group, actors, outfits, skinTones, reduceMotion);
+}
+
+export function addTownPedestrians(THREE, scene, actors, reduceMotion) {
+  const districts = new Map();
+  for (const actor of actors) {
+    const [x, z] = actor.route[0];
+    const side = x < -55 ? 'west' : x > 55 ? 'east' : z < -40 ? 'north' : 'south';
+    if (!districts.has(side)) districts.set(side, []);
+    districts.get(side).push(actor);
+  }
+  const crowds = [...districts].map(([side, people]) => {
+    const group = new THREE.Group();
+    group.name = 'Town pedestrians (' + side + ')';
+    scene.add(group);
+    const animate = addAreaCharacters(THREE, group, people, reduceMotion);
+    const points = people.flatMap(person => person.route);
+    const xs = points.map(([x]) => x), zs = points.map(([, z]) => z);
+    return { group, animate, left: Math.min(...xs), right: Math.max(...xs), back: Math.min(...zs), front: Math.max(...zs) };
+  });
+  return (player, time, overview) => {
+    for (const { group, animate, left, right, back, front } of crowds) {
+      group.visible = overview || (
+        player.x >= left - 48 && player.x <= right + 48 && player.z >= back - 48 && player.z <= front + 48
+      );
+      if (group.visible) animate(time);
+    }
+  };
+}
+
+export function walkGuests(guests, routes, dt, onArrival) {
+  for (const [index, actor] of guests.entries()) {
+    if (actor.wait > 0) {
+      actor.wait -= dt;
+      continue;
+    }
+    const route = routes[index], [x, z] = route[actor.stop];
+    const dx = x - actor.x, dz = z - actor.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < .1) {
+      onArrival?.(actor, actor.stop);
+      actor.stop = (actor.stop + 1) % route.length;
+      continue;
+    }
+    actor.walking = true;
+    const stride = Math.min(distance, dt * actor.pace);
+    actor.x += dx * stride / distance;
+    actor.z += dz * stride / distance;
+    const turn = Math.atan2(dx, dz) - actor.heading;
+    actor.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-9 * dt));
+  }
 }
 
 export function addCharacters(THREE, scene, reduceMotion, walkers, bartenders) {

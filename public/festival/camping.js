@@ -1,6 +1,9 @@
 import { campingLamps, campingLane, campingRails, campsite, campingTents, groupieTent, inCamping } from './camping-layout.js';
 import { managerReactionTime } from './paintball.js';
 import { addAreaCharacters } from './characters.js';
+import { addDealer } from './dealer-model.js';
+import { clearOfTravelRoutes } from './layout.js';
+import { addConstructionFence } from './construction-fence.js';
 
 const profiles = {
   ridge: [[-.5, 0], [-.43, .30], [0, 1], [.43, .30], [.5, 0]],
@@ -91,17 +94,7 @@ export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers)
     group.add(mesh);
   }
 
-  // Low rails use the same two rails and capped posts as the festival perimeter.
-  for (const [x1, z1, x2, z2] of campingRails) {
-    const intervals = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 3.55);
-    for (let i = 0; i <= intervals; i++) {
-      const t = i / intervals, x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
-      part(yard, cylinder, '#424b54', x, .89, z, .21, 1.78, .21);
-      part(yard, cylinder, '#808c85', x, 1.82, z, .27, .09, .27, true);
-    }
-    rod(yard, '#737e7d', [x1, 1.45, z1], [x2, 1.45, z2], .103);
-    rod(yard, '#44565b', [x1, .49, z1], [x2, .49, z2], .085);
-  }
+  addConstructionFence(THREE, yard, campingRails, { name: 'Camping perimeter' });
 
   const pathMap = canvasTexture(168, 96, (ctx, w, h) => {
     for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
@@ -127,6 +120,8 @@ export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers)
   trail(pathX, 82.2, 3.65, 34.4);
   trail(-41.8, 78.9, 2.24, 35.5, Math.PI / 2);
   trail(-36.8, 93.0, 2.18, 45.3, Math.PI / 2);
+
+  const animateDealer = addDealer(THREE, yard, reduceMotion);
 
   for (const [x, z] of campingLamps) {
     part(yard, cylinder, '#3b424a', x, .20, z, .60, .39, .60);
@@ -221,6 +216,7 @@ export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers)
 
   const leaves = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#617d75', roughness: 1 });
   function tree(group, x, z, height) {
+    if (!clearOfTravelRoutes(x, z, Math.max(2.45, height * .43))) return;
     part(group, cylinder, '#343c3c', x, height * .14, z, height * .13, height * .28, height * .13);
     const crown = new THREE.Mesh(spruce, leaves);
     crown.position.set(x, 0, z);
@@ -319,6 +315,7 @@ export function addCamping(THREE, scene, spruce, reduceMotion, loading, walkers)
     grove.visible = !inside;
     if (!inside) return changed;
     animateCrowd(time);
+    animateDealer(time);
     const energy = reaction.react / managerReactionTime;
     const flutter = reduceMotion ? 0 : energy * Math.sin((managerReactionTime - reaction.react) * 78);
     groupie.position.set(flutter * .052, Math.abs(flutter) * .052, 0);

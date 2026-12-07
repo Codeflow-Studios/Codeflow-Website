@@ -1,5 +1,5 @@
 (() => {
-  const rankingPath = '/skumic/scores/';
+  const rankingPath = '/skumic/scores/?v=champs-letter-1';
   const net = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
     ? location.origin : 'https://codeflow-studios-production.up.railway.app';
   const endpoint = net + '/api/skumic-scores';
@@ -11,6 +11,7 @@
   let toastTimer;
   let toast;
   let shared = null;
+  const claimingQuestBonus = new Set();
 
   function read(key) {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -47,7 +48,7 @@
       anchor.href = 'https://codeflowstudios.be' + rankingPath;
       anchor.target = '_blank';
       anchor.rel = 'noopener';
-      anchor.textContent = 'Ranglijst';
+      anchor.textContent = 'Skumic Hall of Champs';
       toast.append(' ', anchor);
     }
     toast.hidden = false;
@@ -60,7 +61,7 @@
     if (token) headers.Authorization = 'Bearer ' + token;
     const response = await fetch(endpoint + '/' + action, {
       method, headers, body: data === undefined ? undefined : JSON.stringify(data),
-      credentials: 'omit', cache: 'no-store', keepalive: action === 'finish',
+      credentials: 'omit', cache: 'no-store', keepalive: action === 'finish' || action === 'quest-bonus',
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || !result) {
@@ -70,7 +71,7 @@
     }
     return result;
   }
-  function askEmail() {
+  function askPlayer(festivalStart) {
     return new Promise(resolve => {
       const returnTo = document.activeElement;
       const dialog = document.createElement('dialog');
@@ -78,16 +79,21 @@
       dialog.setAttribute('aria-labelledby', 'sk-score-heading');
       dialog.innerHTML = '<form>' +
         '<h2 id="sk-score-heading">Speel voor de top</h2>' +
-        '<p>Voor topspelers zijn er prijzen te winnen.</p>' +
+        (festivalStart ? '' : '<p>Voor topspelers zijn er prijzen te winnen.</p>') +
         '<label for="sk-score-email">E-mailadres</label>' +
         '<input id="sk-score-email" type="email" name="email" placeholder="jij@voorbeeld.be" autocomplete="email" maxlength="254" required>' +
-        '<p class="sk-score-purpose">We koppelen je highscores aan dit adres en gebruiken het om winnaars te contacteren. Op de ranglijst staat alleen je spelersnaam.</p>' +
+        '<label for="sk-score-name">Spelersnaam</label>' +
+        '<input id="sk-score-name" type="text" name="playerName" placeholder="Je bijnaam" autocomplete="nickname" minlength="2" maxlength="32" required aria-describedby="sk-score-purpose">' +
+        '<p class="sk-score-purpose" id="sk-score-purpose">Je naam verschijnt bij je score in de Skumic Hall of Champs. Je e-mailadres blijft privé. We gebruiken het om je scores te koppelen en winnaars te contacteren.</p>' +
         '<p class="sk-score-error" role="alert" hidden></p>' +
-        '<div class="sk-score-actions"><button type="button" class="sk-score-back">Terug</button><button type="submit">Verder spelen</button></div>' +
-        '<a href="https://codeflowstudios.be/skumic/scores/" target="_blank" rel="noopener">Bekijk de ranglijsten</a>' +
+        '<div class="sk-score-actions"><button type="button" class="sk-score-back">' +
+        (festivalStart ? 'Verder zonder scores' : 'Terug') + '</button><button type="submit">' +
+        (festivalStart ? 'Start festival' : 'Verder spelen') + '</button></div>' +
+        '<a href="https://codeflowstudios.be' + rankingPath + '" target="_blank" rel="noopener">Bekijk de Skumic Hall of Champs</a>' +
         '</form>';
       const form = dialog.querySelector('form');
       const email = form.elements.email;
+      const name = form.elements.playerName;
       const button = dialog.querySelector('[type=submit]');
       const warning = dialog.querySelector('.sk-score-error');
       let confirmed = null;
@@ -103,7 +109,7 @@
         button.disabled = true;
         warning.hidden = true;
         try {
-          const session = await request('register', { email: email.value });
+          const session = await request('register', { email: email.value, name: name.value });
           if (!dialog.open) return;
           publishSession(session);
           confirmed = session;
@@ -139,12 +145,12 @@
       for (const origin of trusted) parent.postMessage({ type: 'skumic-scores:request' }, origin);
     });
   }
-  async function identify() {
+  async function identify({ festivalStart = false } = {}) {
     if (!login) {
       login = (async () => {
         const festivalFrame = new URL(location.href).searchParams.has('skumicSession');
-        const issued = festivalFrame && await frameSession();
-        return issued || current() || await askEmail();
+        const session = (festivalFrame && await frameSession()) || current();
+        return session?.named ? session : await askPlayer(festivalStart);
       })();
     }
     try { return await login; } finally { login = null; }
@@ -204,7 +210,20 @@
     write(pendingKey, [...pending().filter(row => row.run !== record.run).slice(-15), record]);
     void send(record, ticket.token, true);
   }
+  async function claimQuestBonus(quests) {
+    const session = current();
+    if (!session || session.questBonus || claimingQuestBonus.has(session.token)) return;
+    claimingQuestBonus.add(session.token);
+    try {
+      const result = await request('quest-bonus', { quests }, session.token);
+      if (result.questBonus && current()?.token === session.token) publishSession({ ...session, questBonus: true });
+    } catch { /* Completed quests remain available to sync at the next sign-in or connection. */ }
+    finally { claimingQuestBonus.delete(session.token); }
+  }
   window.addEventListener('online', flush);
-  window.SkumicScores = { identify, begin, finish, leaderboard: game => request('leaderboard?game=' + encodeURIComponent(game)) };
+  window.SkumicScores = { identify, begin, finish, claimQuestBonus,
+    leaderboard: game => request('leaderboard?game=' + encodeURIComponent(game)),
+    standScores: game => request('leaderboard?game=' + encodeURIComponent(game) + '&scope=stand', undefined, current()?.token),
+  };
   flush();
 })();

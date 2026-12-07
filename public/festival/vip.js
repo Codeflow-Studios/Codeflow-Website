@@ -1,9 +1,9 @@
-import { addAreaCharacters } from './characters.js';
+import { addAreaCharacters, walkGuests } from './characters.js';
+import { clearOfTravelRoutes, drinkReady } from './layout.js';
 import { managerReactionTime } from './paintball.js';
 import { bookingAgent, inVip, vipBar, vipDeck, vipDeckRails, vipFloorHeight, vipGate, vipLanding, vipStairs } from './vip-layout.js';
 import { foregroundPortrait } from './portrait.js';
 
-const barService = { side: null, started: -Infinity };
 const guestRoutes = [
   [[-55.0, 27.1], [-54.5, 16.9], [-56.4, 12.1], [-59.4, 15.6], [-59.2, 24.8]],
   [[-55.2, 24.4], [-58.1, 27.8], [-60.2, 20.96], [-59.2, 14.4], [-54.6, 13.52]],
@@ -11,7 +11,7 @@ const guestRoutes = [
   [[-57.5, 25.1], [-56.4, 28.4], [-54.4, 24.4], [-54.52, 18.2], [-57.5, 16.7]],
 ];
 
-export function addVip(THREE, scene, spruce, reduceMotion, loading) {
+export function addVip(THREE, scene, spruce, reduceMotion, loading, barService) {
   const deck = new THREE.Group();
   const entrance = new THREE.Group();
   const forest = new THREE.Group();
@@ -157,6 +157,13 @@ export function addVip(THREE, scene, spruce, reduceMotion, loading) {
   const warmLight = new THREE.PointLight('#ffcd96', 103, 14, 2);
   warmLight.position.set(b.x + 2.1, height + 3.4, b.z);
   deck.add(warmLight);
+  const drink = new THREE.Group();
+  drink.name = 'VIP drink';
+  drink.visible = false;
+  drink.position.set(b.x + 1.04, height + 1.143, b.z + .16);
+  deck.add(drink);
+  prop(drink, tube, '#d99f55', 0, .13, 0, .21, .26, .21);
+  prop(drink, tube, '#ffe4ba', 0, .261, 0, .215, .035, .215);
   const edgeLight = new THREE.PointLight('#abd4ca', 48, 10, 2);
   edgeLight.position.set(bookingAgent.x - 2.3, height + 3.1, bookingAgent.z + 2.1);
   deck.add(edgeLight);
@@ -167,6 +174,7 @@ export function addVip(THREE, scene, spruce, reduceMotion, loading) {
     const x = vipDeck.left + .15 + (i * 3.23 % (width - .3));
     const z = vipDeck.north + .30 + i * .82;
     const h = 5.8 + (i * 2.37 % 4.2);
+    if (!clearOfTravelRoutes(x, z, h * .43)) continue;
     const trunk = prop(forest, tube, '#344044', x, h * .14, z, h * .13, h * .28, h * .13);
     const tree = new THREE.Mesh(spruce, leaves);
     tree.position.set(trunk.position.x, 0, z);
@@ -180,21 +188,6 @@ export function addVip(THREE, scene, spruce, reduceMotion, loading) {
   const guests = guestRoutes.map((route, i) => ({ x: route[0][0], y: height + .04, z: route[0][1], heading: 0,
     size: 2.12 + i * .065, outfit: [2, 5, 1, 6][i], strolling: true, walking: true, pace: .68 + i * .13, phase: i * 2.7, stop: 1 }));
   const animateCrowd = addAreaCharacters(THREE, deck, [...staff, ...guests], reduceMotion);
-  function walkGuests(dt) {
-    for (const [i, actor] of guests.entries()) {
-      const route = guestRoutes[i];
-      const [x, z] = route[actor.stop];
-      const dx = x - actor.x, dz = z - actor.z;
-      const distance = Math.hypot(dx, dz);
-      if (distance < .1) { actor.stop = (actor.stop + 1) % route.length; continue; }
-      const stride = Math.min(distance, dt * actor.pace);
-      actor.x += dx * stride / distance;
-      actor.z += dz * stride / distance;
-      const yaw = Math.atan2(dx, dz) - actor.heading;
-      actor.heading += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * (1 - Math.exp(-9 * dt));
-    }
-  }
-
   const agent = new THREE.Group();
   agent.name = 'VIP bookingsagent';
   agent.position.set(bookingAgent.x, height, bookingAgent.z);
@@ -366,8 +359,9 @@ export function addVip(THREE, scene, spruce, reduceMotion, loading) {
     head.rotation.set(.17 * twitch, .23 * twitch, -.20 * twitch);
     photo.material.rotation = -.12 * twitch;
     positionPortrait(camera);
-    walkGuests(dt);
+    walkGuests(guests, guestRoutes, dt);
     animateCrowd(time);
+    drink.visible = drinkReady(barService, 'vip', time);
     stream(reduceMotion ? 0 : time, twitch);
     return changed;
   };

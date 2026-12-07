@@ -1,9 +1,10 @@
-import { festivalBar, playerFloorHeight, venues, sideStands } from './layout.js';
+import { festivalBar, inTown, playerFloorHeight, venues, sideStands } from './layout.js';
 import { limitPaintElevation } from './paintball.js';
 import { backstageSolids } from './backstage-layout.js';
 import { parkingSolids } from './parking-layout.js';
 import { campingSolids } from './camping-layout.js';
 import { vipRailCollision } from './vip-layout.js';
+import { townSolids } from './surroundings.js';
 import { merchCanopy, merchFixtures, merchStand } from './merch-layout.js';
 
 function cameraObstacles(THREE) {
@@ -33,7 +34,7 @@ function cameraObstacles(THREE) {
   add(-33, -17.8, 17.6, 6.4, 14);
   add(0, 41.42, 13, .74, 5.54, 4.30);
   for (const x of [-6, 6]) add(x, 41, 1.55, 1.28, 4.88);
-  for (const { left, right, back, front, top } of [...backstageSolids, ...parkingSolids, ...campingSolids]) {
+  for (const { left, right, back, front, top } of [...backstageSolids, ...parkingSolids, ...campingSolids, ...townSolids]) {
     add((left + right) / 2, (back + front) / 2, right - left, front - back, top);
   }
   // The panoramic leuning only obstructs the camera above the VIP floor.
@@ -44,7 +45,7 @@ function cameraObstacles(THREE) {
 }
 
 export function createCameraRig(THREE, container, reduceMotion) {
-  const camera = new THREE.PerspectiveCamera(55, 1, .08, 270);
+  const camera = new THREE.PerspectiveCamera(55, 1, .08, 435);
   const focus = new THREE.Vector3();
   const aim = new THREE.Vector3();
   const ray = new THREE.Ray();
@@ -229,15 +230,20 @@ export function createCameraRig(THREE, container, reduceMotion) {
           camera.fov = baseFov;
           camera.updateProjectionMatrix();
         }
-        const altitude = camera.aspect < .9 ? 125 : 82;
-        camera.position.set(0, altitude, 49);
-        camera.lookAt(0, 0, -4);
+        const narrow = camera.aspect < .9;
+        const town = inTown(player.x, player.z);
+        const centerX = town ? player.x * .50 : 0;
+        const centerZ = (narrow ? 8 : 11) + (town ? player.z * .43 : 0);
+        const height = town ? (narrow ? 216 : 131) : (narrow ? 158 : 94);
+        camera.position.set(centerX, height, centerZ + 53);
+        camera.lookAt(centerX, 0, centerZ);
         return;
       }
       manualLookTime = Math.max(0, manualLookTime - dt);
       if (steering && !touchLooking && manualLookTime === 0) followYaw = player.heading + Math.PI;
       if (followYaw !== null) aimBehindPlayer(dt);
       placeCamera(player, dt, snap);
+      if (!reduceMotion && player.drunk) camera.rotateZ(Math.sin(player.drunkPhase * 4.8) * .039 * player.drunk);
     },
   };
 }

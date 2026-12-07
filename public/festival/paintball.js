@@ -1,10 +1,12 @@
-import { canWalk, entrance, hiddenAreaAt, playerFloorHeight, solids } from './layout.js';
+import { canTownResidentWalk, canWalk, entrance, hiddenAreaAt, playerFloorHeight, solids } from './layout.js';
 import { dropWalker, stepRagdoll } from './ragdoll.js';
 import { managerSeat } from './backstage-layout.js';
 import { createTourManager } from './tour-manager-motion.js';
 import { barberFloorAt, barberPatient, hitsBarberDeck } from './barber-layout.js';
 import { campingRoutes, hitGroupie } from './camping-layout.js';
 import { bookingAgent as agentPosition, hitsVipFloor, vipDeck, vipFloorHeight } from './vip-layout.js';
+import { townRoutes } from './town-routes.js';
+import { picnicLawns } from './lawns.js';
 
 const routes = [
   [[-4, 16], [4, 16], [4, 21], [-4, 21]],
@@ -104,12 +106,12 @@ function hitPrAgent({ x, y, z, area }) {
   return head < 1 || chest < 1;
 }
 
-export function createPaintball(onHit, reduceMotion = false, security) {
-  function walkerOnRoute(route, i, area, start = 0) {
+export function createPaintball(onHit, reduceMotion = false, security, onSound = () => {}) {
+  function walkerOnRoute(route, i, area, start = 0, town = false) {
     const [x, z] = route[start];
     const stop = (start + 1) % route.length;
     return {
-      x, z, y: .066, route, stop, area, size: 2.25 + i % 4 * .09,
+      x, z, y: town ? .106 : .066, route, stop, area, town, size: 2.25 + i % 4 * .09,
       outfit: 1 + i % 8, phase: i * 1.9, walking: true, pace: 1.35 + (i % 5) * .18,
       heading: Math.atan2(route[stop][0] - x, route[stop][1] - z),
       paintTime: 0, react: 0, color: paintColors[0], hits: 0, downed: false, fall: 0, doll: null,
@@ -119,8 +121,18 @@ export function createPaintball(onHit, reduceMotion = false, security) {
     ...routes.map((route, i) => walkerOnRoute(route, i, null)),
     ...routes.map((route, i) => walkerOnRoute(route, i + routes.length, null, 2)),
     ...campingRoutes.map((route, i) => walkerOnRoute(route, i + routes.length * 2, 'camping')),
+    ...townRoutes.flatMap((route, i) => [
+      walkerOnRoute(route, i + 37, null, 0, true),
+      walkerOnRoute(route, i + 88, null, 2, true),
+    ]),
+    ...picnicLawns.flatMap((picnic, index) => [1, 4].map((start, guest) => ({
+      ...walkerOnRoute(picnic.route, 124 + index * 2 + guest, null, start, picnic.town),
+      picnic,
+      lawnPause: 0,
+    }))),
   ];
-  const canWalkHere = (walker, x, z) => hiddenAreaAt(x, z) === walker.area && canWalk(x, z, walker.area !== null);
+  const canWalkHere = (walker, x, z) => walker.town ? canTownResidentWalk(x, z) :
+    hiddenAreaAt(x, z) === walker.area && canWalk(x, z, walker.area !== null);
   const balls = [];
   const bursts = [];
   const capsules = [];
@@ -187,6 +199,7 @@ export function createPaintball(onHit, reduceMotion = false, security) {
     player.markerKick = 0;
     player.heading = heading;
     cooldown = .19;
+    onSound('shot', ball);
   }
 
   function update(player, dt, firing, heading, elevation = 0) {
@@ -212,12 +225,13 @@ export function createPaintball(onHit, reduceMotion = false, security) {
           walker.z = z;
         }
       }
-      if (walker.downed) stepRagdoll(walker.doll, dt);
+      if (walker.downed && stepRagdoll(walker.doll, dt)) onSound('fall', walker);
       walker.fall = walker.downed
         ? Math.min(1, walker.fall + dt / fallDuration)
         : Math.max(0, walker.fall - dt / riseDuration);
       if (!walker.downed && walker.fall === 0) walker.doll = null;
-      walker.walking = !walker.downed && walker.fall === 0 && walker.react === 0;
+      if (walker.lawnPause > 0) walker.lawnPause = Math.max(0, walker.lawnPause - dt);
+      walker.walking = !walker.downed && walker.fall === 0 && walker.react === 0 && !walker.lawnPause;
       if (!walker.walking) continue;
       const [destX, destZ] = walker.route[walker.stop];
       const dx = destX - walker.x, dz = destZ - walker.z;
@@ -232,6 +246,13 @@ export function createPaintball(onHit, reduceMotion = false, security) {
         walker.z = nextZ;
       }
       if (distance <= step || walker.x !== nextX || walker.z !== nextZ) {
+        if (walker.picnic && distance <= step && walker.x === destX && walker.z === destZ &&
+          (walker.stop === 0 || walker.stop === walker.route.length - 1)) {
+          const { x, z } = walker.picnic;
+          walker.heading = Math.atan2(x - walker.x, z - walker.z);
+          walker.lawnPause = 2.4 + (walker.phase % 3) * .65;
+          walker.walking = false;
+        }
         walker.stop = (walker.stop + 1) % walker.route.length;
       }
     }
@@ -267,6 +288,7 @@ export function createPaintball(onHit, reduceMotion = false, security) {
                 target.react = .42;
               }
             }
+            onSound('splat', ball);
             onHit(++hits, { x: ball.x, y: ball.y, z: ball.z, area: ball.area });
           }
         }

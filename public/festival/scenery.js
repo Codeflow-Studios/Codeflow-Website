@@ -1,4 +1,5 @@
-import { benches, trees, wheel as wheelDeck } from './layout.js';
+import { benches, clearOfTravelRoutes, trees, wheel as wheelDeck } from './layout.js';
+import { developedGround } from './surroundings.js';
 
 const circle = Math.PI * 2;
 
@@ -23,6 +24,9 @@ export function addScenery(THREE, scene, reduceMotion) {
   const lamp = new THREE.IcosahedronGeometry(.5, 1);
   const stone = new THREE.IcosahedronGeometry(.5, 0);
   const bough = new THREE.IcosahedronGeometry(.5, 1);
+  bough.name = 'Deciduous canopy';
+  const deciduousTrunk = rod.clone();
+  deciduousTrunk.name = 'Deciduous trunk';
   const rim = new THREE.TorusGeometry(1, .0105, 6, 96);
   const up = new THREE.Vector3(0, 1, 0);
   const direction = new THREE.Vector3();
@@ -186,15 +190,18 @@ export function addScenery(THREE, scene, reduceMotion) {
       const x = cx + Math.cos(t) * r;
       const z = cz + Math.sin(t) * r * .72;
       const size = .54 + random() * .8;
+      const clear = clearOfTravelRoutes(x, z, size * .70);
       for (let leaf = 0; leaf < 8; leaf++) {
         const angle = leaf * circle / 8 + random() * .42;
-        part(group, blade, foliage, leafColors[(leaf + shrub) % leafColors.length], x, .06, z, size * .48, size * (.55 + random() * .32), size, angle, random() * .17);
+        const height = size * (.55 + random() * .32), tilt = random() * .17;
+        if (clear) part(group, blade, foliage, leafColors[(leaf + shrub) % leafColors.length], x, .06, z, size * .48, height, size, angle, tilt);
       }
       if (shrub % 3 === 0) {
         for (let k = 0; k < 3; k++) {
           const xx = x + random() * .53 - .26;
           const zz = z + random() * .4 - .2;
           const y = .78 + random() * .54;
+          if (!clear) continue;
           strut(group, '#707e5d', [x, .12, z], [xx, y, zz], .042);
           part(group, lamp, matte, k % 2 ? '#b69b95' : '#d1b78c', xx, y, zz, .15, .32, .15, 0, .2);
         }
@@ -204,7 +211,10 @@ export function addScenery(THREE, scene, reduceMotion) {
       const a = random() * circle;
       const r = (.32 + random() * .28) * height;
       const s = .45 + random() * .58;
-      part(group, stone, matte, i % 2 ? '#657376' : '#536466', cx + Math.cos(a) * r, s * .16, cz + Math.sin(a) * r, s * 1.8, s * .63, s, a);
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      if (clearOfTravelRoutes(x, z, s * .92)) {
+        part(group, stone, matte, i % 2 ? '#657376' : '#536466', x, s * .16, z, s * 1.8, s * .63, s, a);
+      }
     }
   }
 
@@ -214,13 +224,23 @@ export function addScenery(THREE, scene, reduceMotion) {
     const x = edge === 0 ? -58 - random() * 13 : edge === 1 ? 58 + random() * 10 : -55 + random() * 110;
     const z = edge === 2 ? -48 - random() * 9 : -46 + random() * 81;
     const size = 4.6 + random() * 4;
-    part(group, rod, matte, '#4d504d', x, size * .30, z, size * .11, size * .6, size * .11);
+    const crownRadius = size * .48;
+    const spot = [0, 5, -5, 9, -9].map(offset => edge === 2 ? [x, z + offset] : [x + offset, z]).find(([px, pz]) =>
+      (edge === 2 ? pz <= -46 : Math.abs(px) >= 54) &&
+      clearOfTravelRoutes(px, pz, crownRadius) && !developedGround(px, pz, crownRadius));
+    // These two crowns grow through the VIP deck beside the bar.
+    const removed = spot && [[-61.894, 14.864], [-60.269, 16.976]].some(([x, z]) =>
+      Math.abs(spot[0] - x) < .001 && Math.abs(spot[1] - z) < .001);
+    if (spot && !removed) {
+      part(group, deciduousTrunk, matte, '#4d504d', spot[0], size * .30, spot[1], size * .11, size * .6, size * .11);
+    }
     for (let i = 0; i < 7; i++) {
       const a = i * 2.4;
       const r = i === 0 ? 0 : .18 * size;
       const y = size * (i === 0 ? .88 : .69 + random() * .08);
+      if (!spot || removed) continue;
       part(group, bough, matte, ['#33534f', '#456452', '#526e5a', '#456565'][i % 4],
-        x + Math.sin(a) * r, y, z + Math.cos(a) * r, size * .57, size * .47, size * .55, a);
+        spot[0] + Math.sin(a) * r, y, spot[1] + Math.cos(a) * r, size * .57, size * .47, size * .55, a);
     }
   }
 

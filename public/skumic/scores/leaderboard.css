@@ -13,6 +13,21 @@ a { color: inherit; }
 .play { font-weight: 750; text-underline-offset: 4px; }
 h1, h2 { margin: 0; font-family: 'Pixelify Sans', monospace; }
 h1 { font-size: clamp(50px, 10vw, 91px); line-height: 1; margin-top: 24px; text-shadow: 3px 4px #572d55; }
+.title-word { white-space: nowrap; }
+.title-c {
+  position: relative; display: inline-block; width: .56em; color: transparent;
+  text-shadow: none; filter: drop-shadow(3px 4px #572d55);
+}
+.title-c::before {
+  content: ''; position: absolute; inset: .13em .025em .15em 0; background: #fff4d8;
+  clip-path: polygon(18% 0, 83% 0, 83% 12.5%, 100% 12.5%, 100% 25%, 76% 25%, 76% 19%,
+    31% 19%, 31% 31%, 22% 31%, 22% 69%, 31% 69%, 31% 81%, 76% 81%, 76% 75%,
+    100% 75%, 100% 87.5%, 83% 87.5%, 83% 100%, 18% 100%, 18% 87.5%, 0 87.5%, 0 12.5%, 18% 12.5%);
+}
+@media (forced-colors: active) {
+  .title-c { display: inline; color: inherit; filter: none; }
+  .title-c::before { content: none; }
+}
 h2 { font-size: clamp(23px, 6vw, 36px); line-height: 1.1; color: var(--accent); }
 .intro { margin: 12px 0 25px; color: #e3d8ea; }
 nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }

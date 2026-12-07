@@ -1,4 +1,4 @@
-import { paths } from './layout.js';
+import { clearOfTravelRoutes, paths } from './layout.js';
 
 const extent = 260;
 const tau = 2 * Math.PI;
@@ -214,7 +214,7 @@ function meadowClumps(THREE,trails) {
   }
   for(let i=0;i<920;i++) {
     const x=(random()-.5)*104, z=(random()-.5)*88;
-    if(trackAt(x,z)>0) continue;
+    if(trackAt(x,z)>0 || !clearOfTravelRoutes(x,z,.65)) continue;
     const besideTrail=trackAt(x-1.6,z)||trackAt(x+1.6,z)||trackAt(x,z-1.6)||trackAt(x,z+1.6);
     if(!besideTrail && random()>.39) continue;
     const bladeCount=4+Math.floor(random()*4);

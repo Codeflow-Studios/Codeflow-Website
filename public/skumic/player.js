@@ -4,6 +4,7 @@ const player = document.querySelector("#media-player");
 const title = document.querySelector("#player-title");
 const original = document.querySelector("#player-original");
 const stage = document.querySelector("#player-stage");
+const festivalFrame = document.querySelector(".featured-game-frame");
 let opener;
 
 if (typeof player.showModal === "function") {
@@ -25,11 +26,17 @@ if (typeof player.showModal === "function") {
     opener = link;
     player.dataset.kind = link.dataset.kind;
     player.showModal();
+    if (link.dataset.kind === "game") {
+      festivalFrame?.contentWindow.postMessage({ type: "skumic:festival-pause", paused: true }, location.origin);
+    }
     stage.replaceChildren(frame);
   });
 
   player.addEventListener("close", () => {
     if (player.open) return;
+    if (player.dataset.kind === "game") {
+      festivalFrame?.contentWindow.postMessage({ type: "skumic:festival-pause", paused: false }, location.origin);
+    }
     stage.replaceChildren();
     opener?.focus();
   });
@@ -39,7 +46,6 @@ const featuredGame = document.querySelector(".featured-game");
 if (featuredGame) {
   const viewport = featuredGame.querySelector(".featured-game-viewport");
   const festivalPlayer = featuredGame.querySelector(".featured-game-player");
-  const festivalFrame = featuredGame.querySelector(".featured-game-frame");
   const fullscreenButton = featuredGame.querySelector(".fullscreen-toggle");
   let pageFullscreen = false;
 

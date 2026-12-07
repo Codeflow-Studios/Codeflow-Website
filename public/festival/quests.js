@@ -2,7 +2,8 @@ import * as THREE from './vendor/three.module.min.js';
 
 const messageDuration = 4500;
 const storageKey = 'skumic.festival.quests';
-const quests = [
+const bonusNoticeKey = 'skumic.festival.questBonusNotice';
+const hiddenQuests = [
   { id: 'manager', name: 'Manager', model: 'Seated manager' },
   { id: 'tour', name: 'Tourmanager', model: 'Tourmanager' },
   { id: 'booking', name: 'Bookingsagent', model: 'VIP bookingsagent' },
@@ -10,6 +11,8 @@ const quests = [
   { id: 'digital', name: 'Head of Digital', model: 'Head of Digital' },
   { id: 'groupie', name: 'Groupie', model: 'GROUPIE' },
 ];
+
+const quests = [...hiddenQuests, { id: 'magic', name: 'Magic', label: 'Gebruik Magic' }];
 
 function writesDepth(material) {
   return material?.visible && material.depthWrite && material.opacity > 0;
@@ -21,7 +24,7 @@ function isVisibleSurface(object) {
 }
 
 export function createQuestSight(scene, camera) {
-  const targets = new Map(quests.flatMap(({ id, model }) => {
+  const targets = new Map(hiddenQuests.flatMap(({ id, model }) => {
     const target = scene.getObjectByName(model);
     return target ? [[target, id]] : [];
   }));
@@ -95,18 +98,21 @@ export function createQuestSight(scene, camera) {
   };
 }
 
-export function createQuests(list, notification) {
-  let previous;
-  try { previous = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Progress still works for this visit. */ }
+export function createQuests(list, notification, claimBonus, sound) {
+  let previous, notified;
+  try {
+    previous = JSON.parse(localStorage.getItem(storageKey));
+    notified = localStorage.getItem(bonusNoticeKey) === '1';
+  } catch { /* Progress still works for this visit. */ }
   const found = new Set(Array.isArray(previous) ? previous : []);
   const rows = new Map();
-  for (const { id, name } of quests) {
+  for (const { id, name, label } of quests) {
     const row = document.createElement('li');
     const square = document.createElement('span');
     square.className = 'quest-square';
     square.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span');
-    text.textContent = 'Vind de ' + (name === 'PR-agent' ? name : name.toLowerCase());
+    text.textContent = label ?? ('Vind de ' + (name === 'PR-agent' ? name : name.toLowerCase()));
     row.append(square, text);
     list.append(row);
     rows.set(id, { row, text });
@@ -119,43 +125,6 @@ export function createQuests(list, notification) {
     row.setAttribute('aria-label', text.textContent + ' · voltooid');
   }
 
-  let audio;
-  const activationEvents = ['pointerdown', 'pointerup', 'keydown'];
-  function unlockAudio() {
-    try {
-      const Audio = window.AudioContext || window.webkitAudioContext;
-      if (!Audio) return;
-      audio ??= new Audio();
-      if (audio.state === 'running') {
-        for (const event of activationEvents) removeEventListener(event, unlockAudio, true);
-        return;
-      }
-      audio.resume().catch(() => {});
-    } catch { /* The discovery is also announced on screen. */ }
-  }
-  for (const event of activationEvents) addEventListener(event, unlockAudio, true);
-
-  function partyHorn() {
-    if (audio?.state !== 'running') return;
-    const start = audio.currentTime;
-    const horn = audio.createOscillator(), reed = audio.createBiquadFilter(), volume = audio.createGain();
-    horn.type = 'sawtooth';
-    horn.frequency.setValueAtTime(385, start);
-    horn.frequency.exponentialRampToValueAtTime(645, start + .08);
-    horn.frequency.setValueAtTime(645, start + .23);
-    horn.frequency.exponentialRampToValueAtTime(480, start + .38);
-    reed.type = 'bandpass';
-    reed.frequency.value = 1290;
-    reed.Q.value = .9;
-    volume.gain.setValueAtTime(.001, start);
-    volume.gain.exponentialRampToValueAtTime(.19, start + .043);
-    volume.gain.exponentialRampToValueAtTime(.13, start + .27);
-    volume.gain.exponentialRampToValueAtTime(.001, start + .44);
-    horn.connect(reed).connect(volume).connect(audio.destination);
-    horn.start(start);
-    horn.stop(start + .45);
-  }
-
   const queue = [];
   let announcing = false;
   function announce() {
@@ -165,11 +134,13 @@ export function createQuests(list, notification) {
     }
     announcing = true;
     notification.hidden = false;
-    notification.textContent = queue.shift() + ' gevonden!';
+    const { message, finale } = queue.shift();
+    notification.textContent = message;
+    notification.classList.toggle('quest-finale', Boolean(finale));
     notification.classList.remove('quest-reveal');
     void notification.offsetWidth;
     notification.classList.add('quest-reveal');
-    partyHorn();
+    sound?.playEffect('horn', .62);
     setTimeout(() => {
       notification.hidden = true;
       notification.textContent = '';
@@ -178,13 +149,32 @@ export function createQuests(list, notification) {
   }
 
   function discover(id) {
-    if (found.has(id)) return;
+    const quest = quests.find(entry => entry.id === id);
+    if (!quest || found.has(id)) return;
     found.add(id);
     completeRow(id);
     try { localStorage.setItem(storageKey, JSON.stringify([...found])); } catch { /* Progress still works for this visit. */ }
-    queue.push(quests.find(quest => quest.id === id).name);
+    queue.push({ message: id === 'magic' ? 'Magic gebruikt!' : quest.name + ' gevonden!' });
+    if (id === 'magic' && notified && hiddenQuests.every(quest => found.has(quest.id))) {
+      queue.push({ message: 'Alle quests voltooid!', finale: true });
+    }
+    syncBonus();
     if (!announcing) announce();
   }
 
-  return { discover, isPending: id => !found.has(id) };
+  function syncBonus() {
+    const completed = hiddenQuests.map(quest => quest.id);
+    if (!completed.every(id => found.has(id))) return;
+    void claimBonus(completed);
+    if (notified) return;
+    notified = true;
+    try { localStorage.setItem(bonusNoticeKey, '1'); } catch { /* The celebration still plays. */ }
+    queue.push(
+      { message: found.has('magic') ? 'Alle quests voltooid!' : 'Alle verborgen personages gevonden!', finale: true },
+      { message: '+10% bonus op alle minigames', finale: true },
+    );
+    if (!announcing) announce();
+  }
+
+  return { discover, syncBonus, isPending: id => !found.has(id) };
 }

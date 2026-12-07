@@ -1,10 +1,17 @@
-import { atWheelEntrance, barCounterAt, barServingTime, entrance, hiddenAreaAt, movePlayer, playerFloorHeight, venues, visibleInArea, wheelExit } from './layout.js';
+import { atWheelEntrance, barCounterAt, barServingTime, drinkAnimationTime, drinkPickupTime, drunkennessDuration, retchDuration, sicknessDelay, sleeveWipeDuration,
+  entrance, hiddenAreaAt, movePlayer, playerFloorHeight, stagePad, venues, visibleInArea, wheelExit } from './layout.js';
 import { createWorld } from './world.js';
 import { createFlatWorld } from './flat-world.js';
 import { createMap } from './map.js';
 import { createPaintball, limitPaintElevation } from './paintball.js';
 import { createQuests } from './quests.js';
 import { createSecurity, runningSpeed, walkingSpeed } from './security.js';
+import { atMagicVisitor, magicVisitor } from './camping-layout.js';
+import { merchStand } from './merch-layout.js';
+import { createStandScores } from './stand-scores.js';
+import { createFestivalAudio } from './festival-audio.js';
+import { createSprint } from './sprint.js';
+import { createMagicTrip } from './magic-trip.js';
 
 const $ = id => document.getElementById(id);
 const worldElement = $('world');
@@ -17,9 +24,15 @@ const wheelSlap = $('wheel-slap');
 const wheelAim = $('wheel-aim');
 const ejection = $('ejection-dialog');
 const sprintButton = $('sprint');
+const sprintStatus = $('sprint-status');
+const sprintSeconds = $('sprint-seconds');
+const stamina = createSprint();
+const audio = createFestivalAudio();
 const questNotice = $('quest-notice');
-const quests = createQuests($('quest-list'), questNotice);
+const quests = createQuests($('quest-list'), questNotice, window.SkumicScores.claimQuestBonus, audio);
+window.addEventListener('online', quests.syncBonus);
 const gameView = $('game-view');
+const gameFeedback = $('game-feedback');
 const openSeparately = $('open-separately');
 const joystick = $('joystick');
 const joystickKnob = $('joystick-knob');
@@ -39,12 +52,34 @@ const security = createSecurity();
 const paintball = createPaintball((hits, impact) => {
   paintCount.textContent = `${hits} verftreffers`;
   lastHit = { ...impact, until: performance.now() + hitMarkerDuration };
-}, reduceMotion, security);
+}, reduceMotion, security, (name, point) => {
+  const distance = Math.hypot(point.x - player.x, point.z - player.z);
+  const level = name === 'shot' ? .92 : (name === 'fall' ? .87 : .75) / (1 + distance / 13);
+  audio.playEffect(name, level, .95 + Math.random() * .10);
+});
 const nearbyCard = $('nearby');
+const showStandScores = createStandScores($('stand-scores'), window.SkumicScores.standScores);
 const barCard = $('bar-counter');
 const barButton = $('order-drink');
+const barName = $('bar-name');
 const barStatus = $('bar-status');
+const drunkStatus = $('drunk-status');
+const drunkSeconds = $('drunk-seconds');
+const shopCard = $('shop-card');
+const shopLink = $('shop-link');
+const magicPrompt = $('magic-prompt');
+const magicYes = $('magic-yes');
+const magicNo = $('magic-no');
+const magicMessage = $('magic-message');
+let magicTrip = null;
+let magicPending = false;
+let magicDismissed = false;
 const barService = { side: null, started: -Infinity };
+const barNames = { backstage: 'Backstagebar', vip: 'VIP-bar' };
+let drinkAt = Infinity, sipAt = Infinity, drinksFinished = 0, sickAt = Infinity;
+let pourAt = Infinity, pour, stepDistance = 0, stepping = false;
+let drunkSince = 0;
+let drunkUntil = 0;
 const artistDialog = $('artist-dialog');
 const artistNames = { gauthier: 'Gauthier', matar: 'Matar' };
 const artistKey = 'skumic.festival.artist';
@@ -52,12 +87,17 @@ let preferredArtist = null;
 try { preferredArtist = localStorage.getItem(artistKey); } catch { /* Private storage can be unavailable. */ }
 const player = { ...entrance, barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
   hasPaintball: false, markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0,
+  running: false, sprinting: false, floating: 0, drinking: null, drunk: 0, drunkPhase: 0, sickness: null,
   artist: Object.hasOwn(artistNames, preferredArtist) ? preferredArtist : null };
 const visited = new Set();
 const held = new Set();
 const signs = new Map();
 const legend = new Map();
 const stick = { x: 0, z: 0, pointer: null };
+const walkDeflection = .5;
+const movementDeadZone = .075;
+const sprintDeflection = .96;
+const joggingSpeed = walkingSpeed + .53 * (runningSpeed - walkingSpeed);
 const touchControls = matchMedia('(pointer: coarse)');
 const northKeys = ['arrowup', 'z', 'w'];
 const southKeys = ['arrowdown', 's'];
@@ -72,8 +112,10 @@ let rig;
 let paintPointer = null;
 let paintQueued = false;
 let sprinting = false;
+let starting = true;
 let ejectionUntil = 0;
 let worldTouch = null;
+let embeddedPause = false;
 const tapSlop = 10;
 const tapDuration = 320;
 const pitchKeys = ['r', 'v'];
@@ -128,14 +170,36 @@ function toggleSprint(run) {
   sprintButton.setAttribute('aria-pressed', String(run));
 }
 
+function showSprintRecovery() {
+  const exhausted = stamina.cooldown > 0;
+  sprintButton.disabled = exhausted;
+  sprintStatus.hidden = !exhausted;
+  if (exhausted) {
+    const seconds = String(Math.ceil(stamina.cooldown));
+    if (sprintSeconds.textContent !== seconds) sprintSeconds.textContent = seconds;
+  }
+}
+
 sprintButton.addEventListener('click', () => toggleSprint(!sprinting));
 ejection.addEventListener('cancel', event => event.preventDefault());
 
 function ejectPlayer(now) {
   ejectionUntil = now + 3000;
+  if (drinkAt !== Infinity) {
+    drinkAt = pourAt = sipAt = Infinity;
+    barService.started = -Infinity;
+    pour?.stop();
+    pour = undefined;
+  }
+  sickAt = Infinity;
+  player.sickness = null;
   clearInput();
   toggleSprint(false);
   sprintButton.hidden = true;
+  if (magicTrip) {
+    magicTrip.stop();
+    endMagic();
+  }
   rig?.releaseLook();
   ejection.showModal();
 }
@@ -182,20 +246,19 @@ $('change-artist').addEventListener('click', showArtistPicker);
 $('cancel-artist').addEventListener('click', () => artistDialog.close());
 artistDialog.addEventListener('cancel', event => { if (!player.artist) event.preventDefault(); });
 artistDialog.addEventListener('close', () => worldElement.focus({ preventScroll: true }));
-if (player.artist) showArtistName();
-else showArtistPicker();
 
 function updateStick(event) {
   if (event.pointerId !== stick.pointer) return;
   const zone = joystick.getBoundingClientRect();
-  const limit = zone.width * .34;
+  const limit = zone.width * .44;
+  const knobTravel = zone.width * .34;
   const x = event.clientX - (zone.left + zone.width / 2);
   const z = event.clientY - (zone.top + zone.height / 2);
   const length = Math.hypot(x, z);
   const divisor = Math.max(limit, length);
   stick.x = x / divisor;
   stick.z = z / divisor;
-  joystickKnob.style.transform = `translate(${stick.x * limit}px, ${stick.z * limit}px)`;
+  joystickKnob.style.transform = `translate(${stick.x * knobTravel}px, ${stick.z * knobTravel}px)`;
 }
 
 joystick.addEventListener('pointerdown', event => {
@@ -259,13 +322,14 @@ refreshStops();
 
 let enteringGame = false;
 async function enterGame() {
-  if (enteringGame || !nearby || gameDialog.open || artistDialog.open) return;
+  if (enteringGame || !nearby || gameDialog.open || artistDialog.open || sickAt !== Infinity) return;
   const game = nearby;
   rig?.releaseLook();
   clearInput();
   enteringGame = true;
   try {
     if (!await window.SkumicScores.identify()) return;
+    quests.syncBonus();
   } finally {
     enteringGame = false;
   }
@@ -279,8 +343,15 @@ async function enterGame() {
   const gameUrl = new URL(game.url, location.href);
   openSeparately.href = gameUrl.href;
   gameUrl.searchParams.set('skumicSession', '1');
+  if (game.id === 'rave') {
+    gameUrl.searchParams.set('skumicView', 'festival');
+    frame.referrerPolicy = 'strict-origin';
+  }
   frame.src = gameUrl.href;
   frame.dataset.skumicScores = '';
+  gameDialog.dataset.game = game.id;
+  showStandScores(null);
+  audio.setActive(false);
   gameDialog.showModal();
   gameView.append(frame);
   visited.add(game.id);
@@ -291,23 +362,138 @@ async function enterGame() {
 
 gameDialog.addEventListener('close', () => {
   gameView.replaceChildren();
+  gameFeedback.hidden = true;
+  gameFeedback.textContent = '';
+  delete gameDialog.dataset.game;
   clearInput();
   worldElement.focus({ preventScroll: true });
+});
+window.addEventListener('message', event => {
+  if (!gameDialog.open || gameDialog.dataset.game !== 'rave' || event.data?.type !== 'skumic:rave-status') return;
+  const frame = gameView.querySelector('iframe');
+  if (!frame || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return;
+  if (typeof event.data.text !== 'string') return;
+  gameFeedback.textContent = event.data.text.slice(0, 120);
+  gameFeedback.hidden = !gameFeedback.textContent;
 });
 $('back-to-festival').addEventListener('click', () => gameDialog.close());
 $('enter-game').addEventListener('click', enterGame);
 barButton.addEventListener('click', orderDrink);
+magicNo.addEventListener('click', () => {
+  magicDismissed = true;
+  magicPrompt.hidden = true;
+  worldElement.focus({ preventScroll: true });
+});
+magicYes.addEventListener('click', async () => {
+  if (magicPending || magicTrip || drinkAt !== Infinity || sickAt !== Infinity || magicPrompt.hidden || !atMagicVisitor(player.x, player.z)) return;
+  magicPending = true;
+  magicYes.disabled = magicNo.disabled = true;
+  magicMessage.textContent = 'Even wachten…';
+  magicMessage.hidden = false;
+  rig?.releaseLook();
+  clearInput();
+  try {
+    const playback = await audio.playMagic();
+    if (ejection.open || gameDialog.open) {
+      playback.stop();
+      return;
+    }
+    magicTrip = createMagicTrip(playback);
+    magicDismissed = true;
+    magicPrompt.hidden = true;
+    magicMessage.hidden = true;
+    Object.assign(player, { jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0 });
+    worldElement.classList.add('magic-view');
+    worldElement.focus({ preventScroll: true });
+  } catch {
+    magicMessage.textContent = 'Magic kon niet laden. Probeer opnieuw.';
+  } finally {
+    magicPending = false;
+    magicYes.disabled = magicNo.disabled = false;
+  }
+});
+
+function endMagic() {
+  magicTrip = null;
+  Object.assign(player, { floating: 0, jumpHeight: 0, liftPose: 0 });
+  worldElement.classList.remove('magic-view', 'magic-landing');
+  worldElement.style.removeProperty('--magic-hue');
+  worldElement.style.removeProperty('--magic-strength');
+}
+
+function updateMagic(dt) {
+  if (!magicTrip) return;
+  const pose = magicTrip.update(dt);
+  player.jumpHeight = pose.height;
+  player.floating = pose.lift;
+  worldElement.style.setProperty('--magic-hue', `${pose.hue * pose.strength}deg`);
+  worldElement.style.setProperty('--magic-strength', pose.strength);
+  worldElement.classList.toggle('magic-landing', pose.landing);
+  if (pose.done) {
+    endMagic();
+    quests.discover('magic');
+  }
+}
 
 function orderDrink() {
-  if (barCard.hidden || barButton.disabled || enteringGame || gameDialog.open || artistDialog.open) return false;
+  if (sickAt !== Infinity || magicTrip || magicPending || barCard.hidden || barButton.disabled || enteringGame || gameDialog.open || artistDialog.open) return false;
   const side = player.barberElevation === null && barCounterAt(player.x, player.z);
   if (!side) return false;
   const now = performance.now() / 1000;
-  if (now - barService.started < barServingTime) return false;
+  if (drinkAt !== Infinity && now < drinkAt) return false;
+  updateDrunkenness(now);
   barService.side = side;
   barService.started = now;
+  drinkAt = now + barServingTime + drinkAnimationTime;
+  sipAt = now + barServingTime + drinkAnimationTime * .33;
+  pourAt = now + barServingTime * .10;
   barButton.disabled = true;
   return true;
+}
+
+function updateDrunkenness(now) {
+  if (now >= pourAt) {
+    pourAt = Infinity;
+    pour = audio.playEffect('pour', .88);
+  }
+  if (now >= sipAt) {
+    sipAt = Infinity;
+    audio.playEffect('sip', .90);
+  }
+  if (now >= drinkAt) {
+    if (now >= drunkUntil) drunkSince = now;
+    drunkUntil = now + drunkennessDuration;
+    drinkAt = Infinity;
+    pour = undefined;
+    void audio.playDrink();
+    if (++drinksFinished === 3) sickAt = now + sicknessDelay;
+  }
+  if (now >= sickAt) {
+    if (player.sickness === null) {
+      clearInput();
+      Object.assign(player, { jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0 });
+      audio.playEffect('retch', .89);
+    }
+    player.sickness = now - sickAt;
+    if (player.sickness >= retchDuration + sleeveWipeDuration) {
+      player.sickness = null;
+      sickAt = Infinity;
+    }
+  }
+  const drinkTime = now - (drinkAt - drinkAnimationTime);
+  player.drinking = drinkTime >= 0 ? drinkTime / drinkAnimationTime : null;
+  const remaining = Math.max(0, drunkUntil - now);
+  const drunk = remaining > 0;
+  player.drunkPhase = drunk ? now - drunkSince : 0;
+  player.drunk = drunk ? Math.min(1, player.drunkPhase / .35, remaining / .65) : 0;
+  if (drunkStatus.hidden === drunk) {
+    drunkStatus.hidden = !drunk;
+    worldElement.classList.toggle('drunk-view', drunk);
+  }
+  if (drunk) {
+    const seconds = String(Math.ceil(remaining));
+    if (drunkSeconds.textContent !== seconds) drunkSeconds.textContent = seconds;
+  }
 }
 
 function canPickUpPaintball() {
@@ -358,6 +544,7 @@ const jumpFlight = .66;
 const jumpRecovery = .14;
 
 function jump() {
+  if (magicTrip || player.sickness !== null) return;
   if (!player.artist || gameDialog.open || artistDialog.open || player.jumpAge >= 0) return;
   player.jumpAge = 0;
 }
@@ -449,7 +636,8 @@ function releasePaintPointer(event) {
 window.addEventListener('pointerup', releasePaintPointer);
 window.addEventListener('pointercancel', releasePaintPointer);
 window.addEventListener('keydown', event => {
-  if (ejection.open || enteringGame || gameDialog.open || artistDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (starting || ejection.open || enteringGame || gameDialog.open || artistDialog.open ||
+      event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
   if (wheelDialog.open) {
     if (key === 'e' || key === 'b') {
@@ -497,6 +685,13 @@ window.addEventListener('keydown', event => {
     } else if (nearby) {
       event.preventDefault();
       enterGame();
+    } else if (!magicPrompt.hidden) {
+      event.preventDefault();
+      rig?.releaseLook();
+      magicYes.focus({ preventScroll: true });
+    } else if (!shopCard.hidden) {
+      event.preventDefault();
+      shopLink.click();
     } else if (!event.repeat && orderDrink()) {
       event.preventDefault();
     }
@@ -508,7 +703,20 @@ function leaveWorld() {
   rig?.releaseLook();
 }
 window.addEventListener('blur', leaveWorld);
-document.addEventListener('visibilitychange', () => { if (document.hidden) leaveWorld(); });
+function syncFestivalAudio() {
+  audio.setActive(!starting && player.artist !== null && !gameDialog.open && !embeddedPause && !document.hidden);
+}
+window.addEventListener('message', event => {
+  if (parent === window || event.source !== parent || event.origin !== location.origin ||
+      event.data?.type !== 'skumic:festival-pause' || typeof event.data.paused !== 'boolean') return;
+  embeddedPause = event.data.paused;
+  if (embeddedPause) leaveWorld();
+  syncFestivalAudio();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leaveWorld();
+  syncFestivalAudio();
+});
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement) clearInput();
   updateLookHint();
@@ -520,19 +728,39 @@ touchControls.addEventListener('change', updateLookHint);
 
 function walk(elapsed) {
   const pressed = keys => Number(keys.some(key => held.has(key)));
-  const side = pressed(eastKeys) - pressed(westKeys) + stick.x;
-  const forward = pressed(southKeys) - pressed(northKeys) + stick.z;
+  const keyboardSide = pressed(eastKeys) - pressed(westKeys);
+  const keyboardForward = pressed(southKeys) - pressed(northKeys);
+  const analog = keyboardSide === 0 && keyboardForward === 0;
+  const side = keyboardSide + stick.x;
+  const forward = keyboardForward + stick.z;
   const length = Math.hypot(side, forward);
   const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation);
-  const moving = !privateOverview && length >= .075;
+  const moving = player.sickness === null && !privateOverview && length > movementDeadZone;
   const yaw = rig?.movementYaw(moving) ?? 0;
   player.speed = 0;
+  player.running = false;
+  player.sprinting = false;
   player.strafe = 0;
   player.forward = 0;
-  if (!moving || !elapsed) return;
-  const x = side * Math.cos(yaw) + forward * Math.sin(yaw);
-  const z = forward * Math.cos(yaw) - side * Math.sin(yaw);
-  const speed = (held.has('shift') || sprinting ? runningSpeed : walkingSpeed) / Math.max(length, 1);
+  if (!elapsed) return;
+  if (!moving) {
+    stepping = false;
+    stamina.update(elapsed, false);
+    return;
+  }
+  const wobble = player.drunk * Math.sin(player.drunkPhase * 5.2);
+  const steeringYaw = yaw + wobble * (reduceMotion ? .15 : .31);
+  const x = side * Math.cos(steeringYaw) + forward * Math.sin(steeringYaw);
+  const z = forward * Math.cos(steeringYaw) - side * Math.sin(steeringYaw);
+  const walkFraction = analog ? Math.min(1, (length - movementDeadZone) / (walkDeflection - movementDeadZone)) : 1;
+  const sprintRequested = held.has('shift') || sprinting || (analog && length >= sprintDeflection);
+  const jogFraction = sprintRequested ? 1 : analog ?
+    Math.max(0, Math.min(1, (length - walkDeflection) / (sprintDeflection - walkDeflection))) : 0;
+  const boost = sprintRequested && walkFraction === 1 && player.drinking === null ? stamina.boost(elapsed) : 0;
+  const jogPace = walkingSpeed + jogFraction * (joggingSpeed - walkingSpeed);
+  const pace = walkFraction * (jogPace + boost * (runningSpeed - jogPace));
+  const drinkingPace = player.drinking === null ? 1 : .6;
+  const speed = pace * drinkingPace * (1 - .24 * player.drunk + .08 * wobble) / length;
   const previousX = player.x;
   const previousZ = player.z;
   const newX = player.x + x * speed * elapsed;
@@ -543,7 +771,26 @@ function walk(elapsed) {
   const deltaX = player.x - previousX, deltaZ = player.z - previousZ;
   const travel = Math.hypot(deltaX, deltaZ);
   player.speed = travel / elapsed;
-  if (!travel) return;
+  stamina.update(elapsed, travel > 0 && boost > 0);
+  if (!travel) {
+    stepping = false;
+    return;
+  }
+  player.running = player.speed > walkingSpeed + .25;
+  player.sprinting = boost > 0 && player.running;
+  if (player.jumpHeight > .02 || player.floating > .05) {
+    stepping = false;
+  } else {
+    const pace = player.sprinting ? 3 : player.running ? 2 : player.speed < walkingSpeed * .63 ? 0 : 1;
+    const stride = [.59, .93, 1.26, 1.68][pace];
+    stepDistance = stepping ? stepDistance + travel : stride * .72;
+    stepping = true;
+    if (stepDistance >= stride) {
+      stepDistance %= stride;
+      const area = hiddenAreaAt(player.x, player.z, player.barberElevation);
+      audio.footstep(pace, area === 'vip' || area === 'backstage' || area === 'barber');
+    }
+  }
   player.heading = rig && !rig.overview ? yaw + Math.PI : Math.atan2(deltaX, deltaZ);
   // Project actual travel back onto the camera axes so wall slides animate correctly.
   player.strafe = (deltaX * Math.cos(yaw) - deltaZ * Math.sin(yaw)) / travel;
@@ -557,14 +804,37 @@ function updateNearby(now) {
   nearbyCard.hidden = pickup || !next;
   const barSide = !pickup && !next && player.artist && !rig?.overview && player.barberElevation === null ? barCounterAt(player.x, player.z) : null;
   barCard.hidden = !barSide;
+  const { x, z, barberElevation } = player;
+  const canInteract = !pickup && !next && !barSide && player.artist && !rig?.overview && barberElevation === null;
+  const visitorDistance = Math.hypot(x - magicVisitor.x, z - magicVisitor.z);
+  if (visitorDistance > 3.1) {
+    magicDismissed = false;
+    magicMessage.hidden = true;
+  }
+
+  const magic = canInteract && !magicDismissed && !magicTrip && atMagicVisitor(x, z);
+  magicPrompt.hidden = !magic;
+  const shop = canInteract && !magic && Math.abs(x - merchStand.x) <= merchStand.width / 2 + 1.65 &&
+    Math.abs(z - merchStand.z) <= merchStand.depth / 2 + 2.4;
+  shopCard.hidden = !shop;
   const sinceOrder = now - barService.started;
-  barButton.disabled = sinceOrder < barServingTime;
+  barButton.disabled = sickAt !== Infinity || drinkAt !== Infinity && now < drinkAt;
   if (barSide) {
-    const status = sinceOrder < barServingTime ? 'In de maak…' :
-      barService.side === barSide && sinceOrder < barServingTime + 2 ? 'Je drankje is klaar.' : '';
+    const name = barNames[barSide] ?? 'Drankbar';
+    if (barName.textContent !== name) barName.textContent = name;
+    let status = '';
+    if (drinkAt !== Infinity && now < drinkAt) {
+      if (sinceOrder < barServingTime) status = 'In de maak…';
+      else if (barService.side === barSide) {
+        status = sinceOrder < barServingTime + drinkPickupTime ? 'Je drankje is klaar.' : 'Aan het drinken…';
+      }
+    }
     if (barStatus.textContent !== status) barStatus.textContent = status;
   }
-  $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide);
+  $('walk-hint').hidden = pickup || Boolean(next) || Boolean(barSide) || Boolean(shop) || Boolean(magic);
+  const onPad = next && !rig?.overview && player.artist && barberElevation === null &&
+    Math.abs(x - next.doorX) <= stagePad.halfWidth && Math.abs(z - next.doorZ) <= stagePad.halfDepth;
+  showStandScores(onPad ? next : null);
   if (next === nearby) return;
   nearby = next;
   if (nearby) {
@@ -591,13 +861,14 @@ function positionSigns(world) {
 }
 
 async function start() {
+  const preloadedAudio = audio.preload();
   await Promise.all([
     document.fonts.load('400 24px "Press Start 2P"'),
     document.fonts.load('700 24px "Pixelify Sans"'),
   ]);
   let world;
   try {
-    world = createWorld(worldElement, reduceMotion, paintball, barService, security);
+    world = createWorld(worldElement, reduceMotion, paintball, barService, security, audio);
     await world.prepare(player);
   } catch (error) {
     console.warn('3D-weergave starten', error);
@@ -663,19 +934,25 @@ async function start() {
   function animate(now) {
     const elapsed = lastFrame ? Math.min((now - lastFrame) / 1000, .25) : 0;
     lastFrame = now;
+    syncFestivalAudio();
+    if (!gameDialog.open && !embeddedPause && !document.hidden) {
+      updateDrunkenness(now / 1000);
+      updateMagic(elapsed);
+    }
     if (ejection.open && now >= ejectionUntil) returnToEntrance();
     if (ejection.open) {
+      stamina.update(elapsed, false);
       requestAnimationFrame(animate);
       return;
     }
-    if (!gameDialog.open && !wheelDialog.open) {
+    if (!gameDialog.open && !wheelDialog.open && !embeddedPause) {
       const steps = Math.max(1, Math.ceil(elapsed / .045));
       if (!artistDialog.open && !enteringGame) {
         for (let step = 0; step < steps; step++) {
           const dt = elapsed / steps;
-          advanceJump(dt);
+          if (!magicTrip) advanceJump(dt);
           walk(dt);
-          if (rig && !rig.overview && player.speed > 0 && atWheelEntrance(player.x, player.z)) {
+          if (!magicTrip && rig && !rig.overview && player.speed > 0 && atWheelEntrance(player.x, player.z)) {
             stepIntoWheel();
             break;
           }
@@ -685,7 +962,8 @@ async function start() {
             player.paintElevation = rig.paintElevation;
           }
           const privateOverview = rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation);
-          const firing = player.hasPaintball && !privateOverview && (paintQueued || held.has('f') || paintPointer !== null);
+          const firing = player.hasPaintball && player.drinking === null && player.sickness === null && !privateOverview &&
+            (paintQueued || held.has('f') || paintPointer !== null);
           paintball.update(player, dt, firing, player.heading, player.paintElevation);
           paintQueued = false;
           if (security.update(player, dt, Boolean(rig))) {
@@ -694,8 +972,8 @@ async function start() {
             return;
           }
         }
-      }
-    }
+      } else stamina.update(elapsed, false);
+    } else stamina.update(elapsed, false);
     if (wheelDialog.open) {
       world.frameWheelCabin(elapsed);
       if (cabinAim) {
@@ -709,12 +987,13 @@ async function start() {
     } else if (!gameDialog.open) {
       sprintButton.hidden = !security.chasing;
       if (sprinting && sprintButton.hidden) toggleSprint(false);
+      showSprintRecovery();
       updateNearby(now / 1000);
       world.frame(player, elapsed, now / 1000, marked, nearby);
       positionSigns(world);
       const width = worldElement.clientWidth, height = worldElement.clientHeight;
-      const looking = rig && !rig.overview && !artistDialog.open && !enteringGame && player.artist;
-      const aimingMarker = player.hasPaintball && !(rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation));
+      const looking = rig && !rig.overview && !artistDialog.open && !enteringGame && !embeddedPause && player.artist;
+      const aimingMarker = player.hasPaintball && player.drinking === null && player.sickness === null && !(rig?.overview && hiddenAreaAt(player.x, player.z, player.barberElevation));
       let aim;
       let onTarget = false;
       if (aimingMarker) {
@@ -746,14 +1025,32 @@ async function start() {
       }
       pickupMessage.hidden = now >= pickupMessageUntil;
       if (!mapContent.hidden) drawMap(player, marked, visited);
-      $('loading').hidden = true;
     }
     requestAnimationFrame(animate);
   }
+  await preloadedAudio;
+  const loading = $('loading');
+  const startButton = $('festival-start');
+  loading.querySelector('p').hidden = true;
+  startButton.hidden = false;
+  startButton.focus({ preventScroll: true });
+  await new Promise(resolve => startButton.addEventListener('click', () => {
+    // Resume inside this trusted gesture, including for Safari on iOS.
+    void audio.unlock();
+    resolve();
+  }, { once: true }));
+  loading.hidden = true;
+  await window.SkumicScores.identify({ festivalStart: true });
+  if (player.artist) showArtistName();
+  else showArtistPicker();
+  quests.syncBonus();
+  starting = false;
   requestAnimationFrame(animate);
 }
 
 start().catch(error => {
   console.error(error);
-  $('loading').textContent = 'Het festivalterrein kon niet laden. Vernieuw de pagina.';
+  const loading = $('loading');
+  loading.hidden = false;
+  loading.textContent = 'Het festivalterrein kon niet laden. Vernieuw de pagina.';
 });

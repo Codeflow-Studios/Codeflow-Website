@@ -1,13 +1,17 @@
-import { barServingTime, barSides, benches, festivalBar, grounds, lanterns, paths, sideStands, trees, venues } from './layout.js';
+import { barServingTime, barSides, benches, drinkAnimationTime, drinkLift, drinkPickupTime, retchDuration, sicknessPose, festivalBar, festivalFences, grounds, inTown, lanterns, mainGateFence, paths, sideStands, stagePad, trees, venues } from './layout.js';
 import { merchCanopy, merchFoot, merchNeonPower, merchStand } from './merch-layout.js';
 import { drawMarquee } from './stage-murals.js';
 import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
 import { createFlatArtistSprites, createFlatWalkerSprites } from './characters.js';
 import { makeFestivalSurfaceCanvas } from './terrain.js';
 import { festivalLights, puddles } from './ground-light.js';
+import { cityBlocks, parkFixtures, sidewalkWidth, streets, townBounds, townBuildings, townCrossings, townFurniture } from './surroundings.js';
 import { dollLimbs } from './ragdoll.js';
+import { flowerPatches, picnicLawns } from './lawns.js';
+import { constructionFencePanelWidth } from './construction-fence.js';
 
 const { dark, purple, pink, yellow } = festivalLights;
+const cityParkFixtures = new Map(cityBlocks.filter(block => block.type === 'park').map(block => [block, parkFixtures(block)]));
 
 export function createFlatWorld(container, paintball, service, security) {
   const canvas = document.createElement('canvas');
@@ -20,6 +24,7 @@ export function createFlatWorld(container, paintball, service, security) {
   let scale = 1;
   let centerX = 0;
   let centerZ = 0;
+  let firstFrame = true;
   let ratio = 1;
   const covers = venues.map(venue => drawMarquee(venue.id));
   const artists = createFlatArtistSprites();
@@ -80,27 +85,81 @@ export function createFlatWorld(container, paintball, service, security) {
     ctx.restore();
   }
 
-  function frame(player, _elapsed, time, marked, nearby) {
+  function frame(player, elapsed, time, marked, nearby) {
     const compact = width < height;
-    centerX = player.x * (compact ? .92 : .29);
-    centerZ = compact ? player.z - 7 : player.z * .19 - 2;
+    const town = inTown(player.x, player.z);
+    const targetX = player.x * (town ? 1 : compact ? .92 : .29);
+    const targetZ = compact ? player.z - 7 : town ? player.z : player.z * .19 - 2;
+    const follow = firstFrame ? 1 : 1 - Math.exp(-elapsed * 10);
+    centerX += (targetX - centerX) * follow;
+    centerZ += (targetZ - centerZ) * follow;
+    firstFrame = false;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = dark;
     ctx.fillRect(0, 0, width, height);
     ctx.translate(width / 2 - centerX * scale, height / 2 - centerZ * scale);
     ctx.scale(scale, scale);
+    rectangle(centerX, centerZ, width / scale, height / scale, '#151c25');
+    for (const [x, z, roadWidth, roadDepth] of streets) {
+      rectangle(x, z, roadWidth + sidewalkWidth * 2, roadDepth + sidewalkWidth * 2, '#535064');
+    }
+    for (const [x, z, roadWidth, roadDepth] of streets) {
+      rectangle(x, z, roadWidth, roadDepth, '#34384c');
+    }
+    for (const [x, z, roadWidth] of townCrossings) {
+      for (let stripe = -2; stripe <= 2; stripe++) rectangle(x + stripe * .60, z, .28, roadWidth - .9, '#b4afab');
+    }
+    for (const block of cityBlocks) {
+      const { x, z, w, d, type } = block;
+      rectangle(x, z, w, d, type === 'park' ? '#284439' : '#3f394e');
+      if (type === 'park') {
+        rectangle(x, z, w - .8, 1.5, '#817266');
+        rectangle(x, z, 1.5, d - .8, '#817266');
+        const { fountain, benches, trees: parkTrees } = cityParkFixtures.get(block);
+        disc(x, z, fountain.radius, '#568599');
+        for (const tree of parkTrees) disc(tree.x, tree.z, tree.size * .5, '#4b6e5c');
+        for (const bench of benches) rectangle(bench.x, bench.z, bench.length, .66, '#9d655e');
+      }
+    }
+    for (const { x, z, width, depth } of townBuildings) rectangle(x, z, width, depth, '#70617e');
+    for (const { x, z, width, depth, paint } of townFurniture) rectangle(x, z, width, depth, paint);
+    for (const edge of [townBounds.minX, townBounds.maxX]) rectangle(edge, 0, 1, 261, '#797589');
+    for (const edge of [townBounds.minZ, townBounds.maxZ]) rectangle(0, edge, 261, 1, '#797589');
     ctx.fillStyle = grass;
-    ctx.strokeStyle = purple;
-    ctx.lineWidth = .27;
     ctx.beginPath();
     ctx.roundRect(grounds.minX, grounds.minZ, grounds.maxX - grounds.minX, grounds.maxZ - grounds.minZ, 1);
     ctx.fill();
-    ctx.stroke();
     for (const path of paths) {
       ctx.fillStyle = gravel;
       ctx.beginPath();
       ctx.roundRect(path.x-path.width/2,path.z-path.depth/2,path.width,path.depth,Math.min(1.3,path.width/4,path.depth/4));
       ctx.fill();
+    }
+    for (const run of [...festivalFences, mainGateFence]) {
+      const [x, z, endX, endZ] = run;
+      const panels = Math.ceil(Math.hypot(endX - x, endZ - z) / constructionFencePanelWidth);
+      const thickness = run === mainGateFence ? .18 : .35;
+      rectangle((x + endX) / 2, (z + endZ) / 2, Math.abs(x - endX) + thickness, Math.abs(z - endZ) + thickness,
+        run === mainGateFence ? '#89949f' : '#555866');
+      for (let i = 0; i <= panels; i++) {
+        const ratio = i / panels;
+        disc(x + (endX - x) * ratio, z + (endZ - z) * ratio, .19, '#a7aeb7');
+      }
+    }
+    const lawnInView = ({ x, z }) => Math.abs(x - centerX) < width / scale / 2 + 2 &&
+      Math.abs(z - centerZ) < height / scale / 2 + 2;
+    for (const patch of flowerPatches) {
+      if (!lawnInView(patch)) continue;
+      disc(patch.x, patch.z, patch.radius, '#46694e');
+      for (const flower of patch.flowers) disc(flower.x, flower.z, .14, flower.color);
+    }
+    for (const picnic of picnicLawns) {
+      if (!lawnInView(picnic)) continue;
+      const { x, z, color } = picnic;
+      rectangle(x, z, 2.18, 1.53, color);
+      for (const stripe of [-.61, -.49, .49, .61]) rectangle(x, z + stripe, 2.13, .07, '#ebd4b8');
+      rectangle(x + .59, z, .39, .29, '#dfb180');
+      disc(x - .66, z, .12, '#ffd296');
     }
     for (const pool of puddles) {
       ctx.save();
@@ -182,7 +241,10 @@ export function createFlatWorld(container, paintball, service, security) {
       rectangle(zone.x, zone.z, zone.width - .55, zone.depth - .55, deck);
       const image = covers[i];
       ctx.drawImage(image, zone.x - zone.width * .41, zone.z - zone.depth * .36, zone.width * .82, zone.depth * .67);
-      rectangle(zone.doorX, zone.doorZ, 4.2, .24, zone.color);
+      for (const dx of [-stagePad.halfWidth, stagePad.halfWidth]) {
+        rectangle(zone.doorX + dx, zone.doorZ, .14, stagePad.halfDepth * 2, '#fff28b');
+        rectangle(zone.doorX + dx * .81, zone.doorZ + stagePad.halfDepth, .92, .14, '#fff28b');
+      }
     }
     const gate = nearby || marked;
     if (gate) {
@@ -341,8 +403,10 @@ export function createFlatWorld(container, paintball, service, security) {
   function drawPlayer(player, time) {
     ctx.save();
     ctx.translate(player.x, player.z);
-    const sprite = artists[player.artist];
-    if (sprite) {
+    const artist = artists[player.artist];
+    if (artist) {
+      const strideRate = player.sprinting ? 16 : 11;
+      const sprite = player.running && !reduceMotion.matches ? artist.sprint[Math.floor(time * strideRate) % 4] : artist.idle;
       const height = player.jumpHeight || 0;
       const shadow = 1 - height * .15;
       rectangle(0, .4, 2.35*shadow, .78*shadow, '#293c48');
@@ -351,8 +415,51 @@ export function createFlatWorld(container, paintball, service, security) {
       const side = (player.strafe || 0) * Math.min(1,player.speed/6);
       const sway = reduceMotion.matches ? 0 : side*Math.sin(time*12)*.12;
       ctx.translate(sway,0);
+      const sick = player.sickness != null;
+      const pose = sick ? sicknessPose(player.sickness) : null;
+      ctx.save();
+      if (pose) {
+        ctx.translate(0, .68);
+        ctx.rotate(-.43 * pose.bend);
+        ctx.scale(1, 1 - .30 * pose.bend);
+        ctx.translate(0, -.68);
+      }
       ctx.drawImage(sprite, -width / 2, .68 - size - height*1.45, width, size);
-      if (player.hasPaintball) {
+      ctx.restore();
+      if (sick) {
+        if (pose.wipe > 0) {
+          ctx.strokeStyle = '#363242';
+          ctx.lineWidth = .30;
+          ctx.beginPath();
+          ctx.moveTo(-.55, -2.35);
+          ctx.lineTo(-.72 + 1.18 * pose.wipeTravel, -3.08);
+          ctx.stroke();
+        } else if (player.sickness > .22 && player.sickness < retchDuration - .16) {
+          for (let index = 0; index < 5; index++) {
+            const age = (player.sickness * 2.1 + index * .2) % 1;
+            rectangle(-1.1 - age * .32, -2.55 + age * age * 2.35, .13, .17, '#83915c');
+          }
+        }
+      } else if (player.drinking !== null) {
+        const lift = drinkLift(player.drinking);
+        const x = -.97 + .78 * lift;
+        const y = -2.40 - 1.07 * lift - height * 1.45;
+        ctx.strokeStyle = '#bf896b';
+        ctx.lineWidth = .23;
+        ctx.beginPath();
+        ctx.moveTo(-.69, -2.30 - height * 1.45);
+        ctx.lineTo(-1.04, -2.14 - height * 1.45);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        if (player.drinking * drinkAnimationTime >= drinkPickupTime) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(lift * .65);
+          rectangle(0, -.12, .33, .49, '#c76542');
+          rectangle(0, -.36, .40, .10, '#faf0cf');
+          ctx.restore();
+        }
+      } else if (player.hasPaintball) {
         ctx.save();
         const dx = Math.sin(player.heading), dz = Math.cos(player.heading);
         const elevation = player.paintElevation || 0;

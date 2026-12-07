@@ -1,5 +1,6 @@
 // Seeded, fixed-step simulation. Music cue events enter through triggerMusicDrop; rendering never mutates the simulation.
 export const W=1280,H=640,FLOOR=568,CEILING=80,BODY_HALF_HEIGHT=72;
+export const LASER_WARNING_SECONDS=2.5;
 const PLAYER_RADIUS=18,clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const ACTS=['SOUNDCHECK','LIGHTSHOW','ENCORE'];
 const CHALLENGES=[
@@ -48,7 +49,11 @@ function gate(r,cx,cy,angle,length=150,spin=0){
   r.obstacles.push({id:r.nextId++,kind:'gate',cx,cy,angle,length,spin,rotating:spin!==0,x:cx-dx,y:cy-dy,x2:cx+dx,y2:cy+dy,radius:12,nearest:Infinity,counted:false});
 }
 function missile(r,y,warn=1.4){r.obstacles.push({id:r.nextId++,kind:'missile',x:W+65,y:clamp(y,160,490),width:64,height:24,warn,nearest:Infinity,counted:false});}
-function laser(r,y){r.obstacles.push({id:r.nextId++,kind:'laser',x:0,y:clamp(y,180,465),warn:1.5,active:.75,nearest:Infinity,counted:false});event(r,'laser-warning',{y});}
+function laser(r,y){
+  const lane=clamp(y,180,465);
+  r.obstacles.push({id:r.nextId++,kind:'laser',x:0,y:lane,warn:LASER_WARNING_SECONDS,active:.75,nearest:Infinity,counted:false});
+  event(r,'laser-warning',{y:lane});
+}
 function spawnPattern(r){
   const n=r.patternCount++%6,c=190+random(r)*260;
   if(n===0)gate(r,W+100,c,Math.PI/2,150+random(r)*25);

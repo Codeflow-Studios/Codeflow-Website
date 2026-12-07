@@ -61,7 +61,7 @@ export function dropWalker(walker, ball) {
   }
   const nearby = solids.filter(box => x + 7 > box.left && x - 7 < box.right &&
     z + 7 > box.back && z - 7 < box.front);
-  return { points, nodes: Object.values(points), bones, nearby, remainder: 0 };
+  return { points, nodes: Object.values(points), bones, nearby, remainder: 0, landed: false };
 }
 
 function collide(point, obstacles) {
@@ -86,6 +86,7 @@ function collide(point, obstacles) {
 }
 
 export function stepRagdoll(doll, dt) {
+  let firstLanding = false;
   doll.remainder += dt;
   while (doll.remainder >= step) {
     doll.remainder -= step;
@@ -107,10 +108,14 @@ export function stepRagdoll(doll, dt) {
       }
       for (const p of doll.nodes) {
         if (!collide(p, doll.nearby) || pass < 6) continue;
+        if (!doll.landed && (p === doll.points.pelvis || p === doll.points.neck || p === doll.points.head)) {
+          doll.landed = firstLanding = true;
+        }
         p.prevX = p.x + (p.prevX - p.x) * .68;
         p.prevZ = p.z + (p.prevZ - p.z) * .68;
         p.prevY = p.y + Math.min(0, (p.y - p.prevY) * .16);
       }
     }
   }
+  return firstLanding;
 }

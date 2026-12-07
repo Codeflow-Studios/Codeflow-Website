@@ -1,4 +1,5 @@
 import { inParking, onParkingGround, parkingFences, parkingLamp, parkingLot, parkingPassages, parkingVehicles, tourManagerAnchor } from './parking-layout.js';
+import { clearOfTravelRoutes } from './layout.js';
 
 import { inCamping, onCampingGround } from './camping-layout.js';
 
@@ -128,6 +129,7 @@ export function addParking(THREE, scene, spruce, loading) {
   }
 
   function vegetation(group, x, z, size, tall) {
+    if (!clearOfTravelRoutes(x, z, tall ? Math.max(2.6, size * .43) : size * 1.35)) return;
     if (tall) {
       part(group, cylinder, '#4c443e', x, size * .14, z, size * .105, size * .28, size * .105);
       part(group, spruce, random() < .5 ? '#789984' : '#648679', x, 0, z, size, size, size, leafy).rotation.y = random() * tau;

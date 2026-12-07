@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function RaveRushPage() {
-  return <SkumicGamePage title="Rave Rush" src="https://codeflow-studios-production.up.railway.app/games/bluvn-goan/" />;
+  return <SkumicGamePage title="Rave Rush" src="https://codeflow-studios-production.up.railway.app/games/bluvn-goan/?v=rave-landscape-1" />;
 }

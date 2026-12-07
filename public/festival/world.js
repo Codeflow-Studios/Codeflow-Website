@@ -1,12 +1,15 @@
 import * as THREE from './vendor/three.module.min.js';
-import { barServingTime, barSides, benches, festivalBar, hiddenAreaAt, lanterns, sideStands, trees, venues, visibleInArea } from './layout.js';
+import { barSides, benches, clearOfTravelRoutes, drinkReady, festivalBar, festivalFences, hiddenAreaAt, lanterns, mainGateFence, sideStands, stagePad, trees, venues, visibleInArea } from './layout.js';
 
 import { createCameraRig } from './camera.js';
 import { addTerrain, makeDeckMaterial } from './terrain.js';
+import { addSkyline } from './skyline.js';
+import { addNightSky } from './night-sky.js';
+import { addSurroundings, developedGround } from './surroundings.js';
 import { addGroundLight, festivalLights } from './ground-light.js';
 import { addStageArt } from './stage-art.js';
 import { addScenery } from './scenery.js';
-import { addCharacters } from './characters.js';
+import { addCharacters, addTownPedestrians } from './characters.js';
 import { spruceCrown, festoonGlow } from './forest.js';
 import { createPixelRenderer } from './pixel-renderer.js';
 import { stageMural } from './stage-murals.js';
@@ -14,12 +17,13 @@ import { paintballHover } from './paintball.js';
 import { addPaintballEffects } from './paintball-visuals.js';
 import { createPerformer } from './performer-model.js';
 import { createFestivalAtmosphere } from './console-lighting.js';
-import { managerSeat, onBackstageGround, rearGate } from './backstage-layout.js';
+import { managerSeat, onBackstageGround } from './backstage-layout.js';
 import { addBackstage } from './backstage.js';
-import { onParkingGround, parkingGate, tourManagerAnchor } from './parking-layout.js';
+import { onParkingGround, tourManagerAnchor } from './parking-layout.js';
+import { addLawnDetails } from './lawns.js';
 import { addParking } from './parking.js';
 import { addVip } from './vip.js';
-import { bookingAgent, onVipGround, vipDeck, vipGate } from './vip-layout.js';
+import { bookingAgent, onVipGround, vipDeck } from './vip-layout.js';
 import { barberChair, barberDeck, barberGate } from './barber-layout.js';
 import { groupieTent } from './camping-layout.js';
 import { addBarberTent } from './barber.js';
@@ -29,6 +33,7 @@ import { createQuestSight } from './quests.js';
 import { addSecurityModels } from './security-model.js';
 import { merchStand } from './merch-layout.js';
 import { addMerchStand } from './merch-stand.js';
+import { addConstructionFence } from './construction-fence.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const tau = Math.PI * 2;
@@ -53,7 +58,7 @@ function makeTexture(width, height, paint) {
   return texture;
 }
 
-export function createWorld(container, reduceMotion, paintball, service, security) {
+export function createWorld(container, reduceMotion, paintball, service, security, sound) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(dark, 0);
@@ -63,6 +68,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(new THREE.Color(dark).lerp(new THREE.Color(purple), .29), .0084);
+  addNightSky(THREE, scene);
   const lilac = new THREE.Color(purple).lerp(new THREE.Color('#fff'), .48);
   scene.add(new THREE.HemisphereLight(lilac, purple, .80));
   const fill = new THREE.DirectionalLight(purple, .50);
@@ -282,6 +288,9 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   }
 
   addTerrain(THREE, scene);
+  const animateTown = addSurroundings(THREE, scene, seededRandom(726));
+  addLawnDetails(THREE, scene);
+  addSkyline(THREE, scene, seededRandom(916));
   const animateGroundLight = addGroundLight(THREE, scene);
 
   function strip(x, z, width, depth, color, light = true) {
@@ -305,7 +314,11 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     for (let i = 0; i < 6; i++) {
       const t = random() * tau;
       const radius = size * (.30 + random() * .24);
-      prop(round, '#375c54', x + Math.cos(t) * radius, .32, z + Math.sin(t) * radius, .8 + random() * .66, .66, 1.2);
+      const shrubX = x + Math.cos(t) * radius, shrubZ = z + Math.sin(t) * radius;
+      const width = .8 + random() * .66;
+      if (clearOfTravelRoutes(shrubX, shrubZ, Math.max(width, 1.2) / 2)) {
+        prop(round, '#375c54', shrubX, .32, shrubZ, width, .66, 1.2);
+      }
     }
   }
 
@@ -317,6 +330,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     const size = 3.8 + random() * 9, variant = random();
     if (x > 3 && x < 42 && z < -43 && z > -72) continue;
     if (onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .43)) continue;
+    if (developedGround(x, z, size * .43) || !clearOfTravelRoutes(x, z, size * .43)) continue;
     pine(x, z, size, variant);
   }
   for (let i = 0; i < 42; i++) {
@@ -325,30 +339,13 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     if (Math.abs(x) <= 50 && z > -43 && z < 43) continue;
     const size = 1 + random() * 3, variant = random() * tau;
     if (onBackstageGround(x, z) || onParkingGround(x, z, size * .5) || onVipGround(x, z, size * .48)) continue;
+    const footprint = Math.max(size, 1.4) * .52;
+    if (developedGround(x, z, footprint) || !clearOfTravelRoutes(x, z, footprint)) continue;
     prop(rock, '#3c4e52', x, .35, z, size, 1.2, 1.4, variant);
   }
 
-  function railing(startX, startZ, endX, endZ, color, segments) {
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
-      const x = THREE.MathUtils.lerp(startX, endX, t);
-      const z = THREE.MathUtils.lerp(startZ, endZ, t);
-      prop(post, '#424b54', x, .89, z, .21, 1.78, .21);
-      prop(post, color, x, 1.82, z, .27, .09, .27, 0, 0, true);
-    }
-    beam(color, startX, 1.45, startZ, endX, 1.45, endZ, .10);
-    beam('#44565b', startX, .49, startZ, endX, .49, endZ, .09);
-  }
-
-  railing(-51, -43, rearGate.left, -43, '#65797b', 15);
-  railing(rearGate.right, -43, 51, -43, '#65797b', 10);
-  railing(51, -43, 51, 43, '#65797b', 22);
-  railing(-51, -43, -51, vipGate.north, '#65797b', 21);
-  railing(-51, vipGate.south, -51, 43, '#65797b', 1);
-  railing(-51, 43, parkingGate.left, 43, '#7b827e', 12);
-  prop(post, '#424b54', parkingGate.right, .89, 43, .21, 1.78, .21);
-  prop(post, '#b9be91', parkingGate.right, 1.82, 43, .27, .09, .27, 0, 0, true);
-  railing(5, 43, 51, 43, '#7b827e', 12);
+  addConstructionFence(THREE, scene, festivalFences, { name: 'Festival perimeter', covered: true });
+  addConstructionFence(THREE, scene, [mainGateFence], { name: 'Closed city gate' });
 
   const bulbs = [];
   for (const [x, z] of lanterns) {
@@ -498,9 +495,8 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     scene.add(lantern);
     return { staff, update(time, upstairs) {
       lantern.intensity = upstairs ? 18 : 67;
-      const elapsed = time - service.started;
       for (const [direction, drink] of drinks) {
-        drink.visible = service.side === direction && elapsed >= barServingTime && elapsed < barServingTime + 2;
+        drink.visible = drinkReady(service, direction, time);
       }
     } };
   }
@@ -516,7 +512,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   for (const side of [-1, 1]) {
     const z = 41.42 + side * .411;
     const yaw = side < 0 ? Math.PI : 0;
-    sign('INGANG', 1.75, 5.02, z, 6.15, .92, '#171624', '#f5ffd0', false, yaw, 4);
+    sign(side < 0 ? 'UITGANG' : 'INGANG', 1.75, 5.02, z, 6.15, .92, '#171624', '#f5ffd0', false, yaw, 4);
     sign('PARKING', -4.72, 5.02, z, 3.21, .90, '#202521', '#f5ffd0', false, yaw, 4);
   }
   sign('SKUMIC', 0, .063, 24.9, 8.9, 2, null, '#dbd4be', true);
@@ -546,9 +542,9 @@ export function createWorld(container, reduceMotion, paintball, service, securit
       box('#303747', x + contact * (w / 2 - .68), .25, z + d / 2 + .61, 1.12, .5, 1.17);
     }
     for (let i = 0; i < 3; i++) box('#56596c', x, .30 - .10 * i, z + d / 2 + .3 + .32 * i, 6, .52 - .14 * i, .59);
-    for (const dx of [-3.2, 3.2]) {
-      strip(x + dx, venue.doorZ, .13, 3.9, yellow);
-      strip(x + dx * .81, venue.doorZ + 1.99, .91, .13, yellow);
+    for (const dx of [-stagePad.halfWidth, stagePad.halfWidth]) {
+      strip(venue.doorX + dx, venue.doorZ, .13, stagePad.halfDepth * 2 - .08, yellow);
+      strip(venue.doorX + dx * .81, venue.doorZ + stagePad.halfDepth, .91, .13, yellow);
     }
   }
 
@@ -693,18 +689,19 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   const animateStage = addStageArt(THREE, scene, venues, reduceMotion);
   const animateScenery = addScenery(THREE, scene, reduceMotion);
-  const festivalWalkers = paintball.walkers.filter(walker => walker.area === null);
+  const festivalWalkers = paintball.walkers.filter(walker => walker.area === null && !walker.town);
+  const animateTownPedestrians = addTownPedestrians(THREE, scene, paintball.walkers.filter(walker => walker.town), reduceMotion);
   const campingWalkers = paintball.walkers.filter(walker => walker.area === 'camping');
   const animateCharacters = addCharacters(THREE, scene, reduceMotion, festivalWalkers, bar.staff);
   const animatePaintball = addPaintballEffects(THREE, scene, paintball, reduceMotion);
   const loading = new THREE.LoadingManager();
   const portraitsReady = new Promise(resolve => { loading.onLoad = resolve; });
-  const updateBackstage = addBackstage(THREE, scene, evergreen, loading);
+  const updateBackstage = addBackstage(THREE, scene, evergreen, reduceMotion, loading, service);
   const updateParking = addParking(THREE, scene, evergreen, loading);
   const updateCamping = addCamping(THREE, scene, evergreen, reduceMotion, loading, campingWalkers);
-  const updateVip = addVip(THREE, scene, evergreen, reduceMotion, loading);
+  const updateVip = addVip(THREE, scene, evergreen, reduceMotion, loading, service);
   const updateBarber = addBarberTent(THREE, scene, reduceMotion, loading);
-  const wheelCabin = createWheelCabin(THREE, reduceMotion, loading);
+  const wheelCabin = createWheelCabin(THREE, reduceMotion, loading, sound);
   const questSight = createQuestSight(scene, camera);
   wheelCabin.questSight = createQuestSight(wheelCabin.scene, wheelCabin.camera);
   const animateSecurity = addSecurityModels(THREE, scene, security.guards, loading);
@@ -731,7 +728,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   }
 
   function setSecretAreas(player, overview, time, elapsed, view) {
-    const backstageChanged = updateBackstage(player, overview, paintball.manager, reduceMotion);
+    const backstageChanged = updateBackstage(player, overview, paintball.manager, time, elapsed);
     const parkingChanged = updateParking(player, overview, paintball.tourManager);
     const campingChanged = updateCamping(player, overview, paintball.groupie, time);
     const vipChanged = updateVip(player, overview, time, elapsed, paintball.bookingAgent, view);
@@ -787,11 +784,13 @@ export function createWorld(container, reduceMotion, paintball, service, securit
 
   function frame(player, elapsed, time, marked, nearby) {
     rig.update(player, elapsed);
+    scene.fog.density = rig.overview ? .0065 : .0084;
     const areasChanged = setSecretAreas(player, rig.overview, time, elapsed, camera);
     const privatePosition = hiddenAreaAt(player.x, player.z, player.barberElevation);
     const visibleArea = rig.overview ? null : privatePosition;
     playerModels.visible = !rig.overview || !privatePosition;
     animateCharacters(player, elapsed, time, rig.overview);
+    animateTownPedestrians(player, time, rig.overview);
     animateSecurity(player, rig.overview, elapsed, reduceMotion);
     bar.update(time, visibleArea === 'barber');
     animatePlayer(player, elapsed, time, rig.overview, reduceMotion);
@@ -808,6 +807,7 @@ export function createWorld(container, reduceMotion, paintball, service, securit
     }
     animateAtmosphere(time);
     animateScenery(time);
+    animateTown(reduceMotion ? 0 : time);
     animateStage(time);
     animateMerchStand(time);
     const gate = nearby || marked;
