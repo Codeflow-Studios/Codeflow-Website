@@ -291,7 +291,10 @@ kbd { min-width: 18px; padding: 2px 4px; border: 1px solid #9c9aa4; border-botto
 .joystick::before { content: ''; position: absolute; inset: 3px; background: #2a263cdb; clip-path: var(--step); }
 .joystick span { position: absolute; top: calc(50% - 18px); left: calc(50% - 18px); height: 36px; width: 36px; background: #e8ddbc; clip-path: var(--step); pointer-events: none; }
 .notice { position: absolute; right: var(--outside); bottom: calc(var(--bottom) + 76px); background: var(--ink); border-left: 2px solid var(--lime); color: var(--muted); padding: 5px 8px; font: 500 13px/1.15 var(--pixel); }
-.loading { z-index: 3; position: absolute; inset: 0; display: grid; place-items: center; margin: 0; background: var(--ink); color: var(--lime); text-align: center; font: 700 24px/1.25 var(--pixel); }
+.loading { z-index: 3; position: absolute; inset: 0; display: grid; place-items: center; margin: 0; background: radial-gradient(ellipse at 50% 64%, #55205c 0%, #21182f 42%, #090815 86%); color: var(--lime); text-align: center; font: 700 24px/1.25 var(--pixel); }
+.loading-ready { background: #100b1f42; }
+#festival-start { --accent: var(--lime); min-height: 48px; padding-inline: 16px; }
+
 
 #game-dialog { margin: 0; padding: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; background: var(--shadow); color: var(--paper); }
 #game-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }

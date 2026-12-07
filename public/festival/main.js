@@ -77,7 +77,7 @@ let magicDismissed = false;
 const barService = { side: null, started: -Infinity };
 const barNames = { backstage: 'Backstagebar', vip: 'VIP-bar' };
 let drinkAt = Infinity, sipAt = Infinity, drinksFinished = 0, sickAt = Infinity;
-let pourAt = Infinity, pour, stepDistance = 0, stepping = false;
+let pourAt = Infinity, pour;
 let drunkSince = 0;
 let drunkUntil = 0;
 const artistDialog = $('artist-dialog');
@@ -87,7 +87,7 @@ let preferredArtist = null;
 try { preferredArtist = localStorage.getItem(artistKey); } catch { /* Private storage can be unavailable. */ }
 const player = { ...entrance, barberElevation: null, heading: Math.PI, speed: 0, strafe: 0, forward: 0,
   hasPaintball: false, markerKick: 0, paintElevation: 0, jumpAge: -1, jumpHeight: 0, liftPose: 0, crouch: 0,
-  running: false, sprinting: false, floating: 0, drinking: null, drunk: 0, drunkPhase: 0, sickness: null,
+  running: false, sprinting: false, gaitPhase: 0, floating: 0, drinking: null, drunk: 0, drunkPhase: 0, sickness: null,
   artist: Object.hasOwn(artistNames, preferredArtist) ? preferredArtist : null };
 const visited = new Set();
 const held = new Set();
@@ -744,7 +744,6 @@ function walk(elapsed) {
   player.forward = 0;
   if (!elapsed) return;
   if (!moving) {
-    stepping = false;
     stamina.update(elapsed, false);
     return;
   }
@@ -772,21 +771,18 @@ function walk(elapsed) {
   const travel = Math.hypot(deltaX, deltaZ);
   player.speed = travel / elapsed;
   stamina.update(elapsed, travel > 0 && boost > 0);
-  if (!travel) {
-    stepping = false;
-    return;
-  }
+  if (!travel) return;
   player.running = player.speed > walkingSpeed + .25;
   player.sprinting = boost > 0 && player.running;
-  if (player.jumpHeight > .02 || player.floating > .05) {
-    stepping = false;
-  } else {
+  if (player.jumpHeight <= .02 && player.floating <= .05) {
     const pace = player.sprinting ? 3 : player.running ? 2 : player.speed < walkingSpeed * .63 ? 0 : 1;
-    const stride = [.59, .93, 1.26, 1.68][pace];
-    stepDistance = stepping ? stepDistance + travel : stride * .72;
-    stepping = true;
-    if (stepDistance >= stride) {
-      stepDistance %= stride;
+    const stepsPerSecond = player.speed <= walkingSpeed
+      ? 2.15 * player.speed / walkingSpeed
+      : 2.15 + 1.15 * (player.speed - walkingSpeed) / (runningSpeed - walkingSpeed);
+    const previousPhase = player.gaitPhase;
+    const nextPhase = previousPhase + Math.min(3.3, stepsPerSecond) * Math.PI * elapsed;
+    player.gaitPhase = nextPhase % (2 * Math.PI);
+    if (Math.floor(previousPhase / Math.PI + .5) !== Math.floor(nextPhase / Math.PI + .5)) {
       const area = hiddenAreaAt(player.x, player.z, player.barberElevation);
       audio.footstep(pace, area === 'vip' || area === 'backstage' || area === 'barber');
     }
@@ -1028,8 +1024,11 @@ async function start() {
     }
     requestAnimationFrame(animate);
   }
-  await preloadedAudio;
+  // Paint the entrance before opening any startup prompt, including the score dialog.
+  world.frame(player, 0, performance.now() / 1000, null, null);
   const loading = $('loading');
+  loading.classList.add('loading-ready');
+  await preloadedAudio;
   const startButton = $('festival-start');
   loading.querySelector('p').hidden = true;
   startButton.hidden = false;

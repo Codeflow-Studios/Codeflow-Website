@@ -42,7 +42,7 @@ test('startup stages all effects before the first trusted gesture and does not f
   assert.equal(sound.context.state, 'suspended');
   assert.equal(started.length, 0);
   assert.deepEqual(fetched.toSorted(), decoded.toSorted());
-  assert.equal(decoded.length, 14);
+  assert.equal(decoded.length, 20);
   await sound.unlock();
   sound.setActive(true);
   for (const key of ['pour', 'sip', 'shot', 'splat', 'fall', 'retch', 'cabin', 'horn']) {
@@ -66,7 +66,7 @@ test('startup stages all effects before the first trusted gesture and does not f
   sound.setActive(false);
   assert.equal(await sound.playDiscovery('manager'), 0);
   assert.equal(started.length, before + 1);
-  assert.equal(fetched.length, 14);
+  assert.equal(fetched.length, 20);
 });
 
 test('a paintball ragdoll reports a single major ground impact after the shot', () => {

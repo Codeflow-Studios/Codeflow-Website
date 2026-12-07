@@ -298,7 +298,7 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
   const dropMaterial = new THREE.MeshStandardMaterial({ color: '#66764c', roughness: .64 });
   for (let i = 0; i < 10; i++) drops.add(new THREE.Mesh(dropShape, dropMaterial));
 
-  let active='',phase=0,weight=0,facing=0, lateral=0,longitudinal=0, run=0;
+  let active='',weight=0,facing=0, lateral=0,longitudinal=0, run=0;
   return (player,dt,time,overview,reduceMotion)=>{
     const id=player.artist==='matar'?'matar':'gauthier';
     const model=models[id];
@@ -318,7 +318,7 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     weight+=(Math.min(1,player.speed/6)-weight)*(1-Math.exp(-14*dt));
     const runTarget = player.running && !reduceMotion ? (player.sprinting ? 1 : .53) : 0;
     run += (runTarget - run) * (1 - Math.exp(-34 * dt));
-    phase += Math.min(19, player.speed * (1.29 + .20 * run)) * dt;
+    const phase = player.gaitPhase ?? 0;
     const gaitBlend=1-Math.exp(-12*dt);
     lateral+=(-(player.strafe || 0)-lateral)*gaitBlend;
     longitudinal+=((player.forward || 0)-longitudinal)*gaitBlend;
