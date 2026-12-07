@@ -5,7 +5,7 @@ const contactAt = .19;
 const counterContactAt = .58;
 const actionDuration = 1.02;
 
-export function createWheelCabin(THREE, reduceMotion, loading) {
+export function createWheelCabin(THREE, reduceMotion, loading, sound) {
   const scene = new THREE.Scene();
   scene.name = 'Cabin at the top of the wheel';
   scene.background = new THREE.Color('#080a16');
@@ -246,45 +246,6 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
   const cheek = new THREE.Vector3();
   const armEnd = new THREE.Vector3();
   let selected, time, started, pendingActions, strikesLaptop, struck, countered, hits, looseAt;
-  let audio, impactNoise;
-  function unlockSound() {
-    try {
-      const Context = window.AudioContext || window.webkitAudioContext;
-      if (!Context) return;
-      if (!audio) {
-        audio = new Context();
-        impactNoise = audio.createBuffer(1, Math.round(audio.sampleRate * .095), audio.sampleRate);
-        const samples = impactNoise.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-      }
-      if (audio.state !== 'running') audio.resume().catch(() => {});
-    } catch { /* The scene can play silently if audio is unavailable. */ }
-  }
-
-  function thump() {
-    if (audio?.state !== 'running' || !impactNoise) return;
-    const t = audio.currentTime;
-    const noise = audio.createBufferSource();
-    noise.buffer = impactNoise;
-    const lowpass = audio.createBiquadFilter();
-    lowpass.frequency.setValueAtTime(1100, t);
-    lowpass.frequency.exponentialRampToValueAtTime(175, t + .08);
-    const crack = audio.createGain();
-    crack.gain.setValueAtTime(.46, t);
-    crack.gain.exponentialRampToValueAtTime(.001, t + .087);
-    noise.connect(lowpass).connect(crack).connect(audio.destination);
-    noise.start(t);
-    const drum = audio.createOscillator();
-    const decay = audio.createGain();
-    drum.frequency.setValueAtTime(162, t);
-    drum.frequency.exponentialRampToValueAtTime(48, t + .105);
-    decay.gain.setValueAtTime(.26, t);
-    decay.gain.exponentialRampToValueAtTime(.001, t + .118);
-    drum.connect(decay).connect(audio.destination);
-    drum.start(t);
-    drum.stop(t + .12);
-  }
-
   function reset(artist) {
     selected = artists[artist];
     for (const model of Object.values(artists)) model.root.visible = model === selected;
@@ -302,7 +263,6 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
   }
 
   function slap() {
-    unlockSound();
     pendingActions = Math.min(pendingActions + 1, 4);
   }
 
@@ -322,12 +282,12 @@ export function createWheelCabin(THREE, reduceMotion, loading) {
     if (!struck && time >= started + contactAt && age <= actionDuration) {
       struck = true;
       hits++;
-      thump();
+      sound?.playEffect('cabin', .68);
       if (strikesLaptop) looseAt = time;
     }
     if (struck && !countered && time >= started + counterContactAt) {
       countered = true;
-      thump();
+      sound?.playEffect('cabin', .68);
     }
     const winding = smoothstep(age, 0, .094) * (1 - smoothstep(age, .094, .163));
     const striking = smoothstep(age, .094, contactAt) * (1 - smoothstep(age, .23, .44));

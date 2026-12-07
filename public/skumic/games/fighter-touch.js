@@ -9,6 +9,17 @@ controls.setAttribute('role', 'group');
 controls.setAttribute('aria-label', 'Aanraakbesturing');
 controls.hidden = true;
 fightSpace.after(controls);
+function buttonGroup(className, label) {
+  const group = document.createElement('div');
+  group.className = className;
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', label);
+  controls.append(group);
+  return group;
+}
+const movement = buttonGroup('fighter-movement', 'Bewegen');
+const utility = buttonGroup('fighter-utility', 'Menu');
+const actions = buttonGroup('fighter-actions', 'Springen en aanvallen');
 
 const active = new Map();
 let choosing = true;
@@ -48,14 +59,17 @@ addEventListener('blur', () => { for (const pointer of active.keys()) release(po
 addEventListener('skumic:status', event => { choosing = Boolean(event.detail.menu || event.detail.guide); });
 
 for (const [label, action, menuAction] of [
-  ['Links', 'q', 'ArrowLeft'], ['Rechts', 'd', 'ArrowRight'], ['Spring', 'z'], ['Buk', 's'],
-  ['Sla', 'u'], ['Trap', 'k'], ['Uppercut', 'o'], ['Special', 'p'],
-  ['Kies', 'Enter'], ['Pauze', 'Escape'],
+  ['Links', 'q', 'ArrowLeft'], ['Rechts', 'd', 'ArrowRight'], ['Buk', 's'],
+  ['Kies', 'Enter'], ['Pauze', 'Escape'], ['Sla', 'u'], ['Trap', 'k'],
+  ['Uppercut', 'o'], ['Special', 'p'], ['Spring', 'z'],
 ]) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = label;
-  controls.append(button);
+  button.dataset.action = action;
+  const direction = { q: '◀', d: '▶', s: '▼' }[action];
+  button.textContent = direction || label;
+  if (direction) button.setAttribute('aria-label', label);
+  (direction ? movement : ['Enter', 'Escape'].includes(action) ? utility : actions).append(button);
   button.addEventListener('pointerdown', event => {
     if (event.button !== 0 || button.classList.contains('held')) return;
     event.preventDefault();

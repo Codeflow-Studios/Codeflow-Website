@@ -38,7 +38,7 @@ export const venues = [
     id: 'fighters', title: 'Stage Fighters', type: 'Meppn, detsn & dokkn',
     color: '#ff9b88', cover: '/skumic/assets/meppn.webp', keyboard: true, scored: false,
     x: -33, z: 0, width: 20, depth: 13, signHeight: 8.6,
-    doorX: -33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/?v=fighter-landscape-1',
+    doorX: -33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/?v=fighter-pixel-controls-1',
   },
   {
     id: 'rave', title: 'Rave Rush', type: 'Bluvn goan met Skumic',
@@ -96,6 +96,22 @@ export const barServingTime = 2.15;
 export const drinkPickupTime = .18;
 export const drinkAnimationTime = 1.65;
 export const drunkennessDuration = 10;
+export const sicknessDelay = .32;
+export const retchDuration = 2;
+export const sleeveWipeDuration = .72;
+
+export function sicknessPose(elapsed) {
+  const smooth = value => {
+    const t = Math.max(0, Math.min(1, value));
+    return t * t * (3 - 2 * t);
+  };
+  return {
+    bend: .88 * smooth(elapsed / .24) * (1 - smooth((elapsed - retchDuration) / .56)),
+    heave: elapsed < retchDuration ? Math.sin(elapsed * 11) * .09 * smooth(elapsed / .25) : 0,
+    wipe: smooth((elapsed - retchDuration) / .18) * (1 - smooth((elapsed - retchDuration - .40) / .32)),
+    wipeTravel: smooth((elapsed - retchDuration - .18) / .22),
+  };
+}
 export const barSides = [
   { direction: 'north', heading: Math.PI, normalX: 0, normalZ: -1, offset: -1.95 },
   { direction: 'east', heading: Math.PI / 2, normalX: 1, normalZ: 0, offset: 0 },

@@ -106,7 +106,7 @@ function hitPrAgent({ x, y, z, area }) {
   return head < 1 || chest < 1;
 }
 
-export function createPaintball(onHit, reduceMotion = false, security) {
+export function createPaintball(onHit, reduceMotion = false, security, onSound = () => {}) {
   function walkerOnRoute(route, i, area, start = 0, town = false) {
     const [x, z] = route[start];
     const stop = (start + 1) % route.length;
@@ -199,6 +199,7 @@ export function createPaintball(onHit, reduceMotion = false, security) {
     player.markerKick = 0;
     player.heading = heading;
     cooldown = .19;
+    onSound('shot', ball);
   }
 
   function update(player, dt, firing, heading, elevation = 0) {
@@ -224,7 +225,7 @@ export function createPaintball(onHit, reduceMotion = false, security) {
           walker.z = z;
         }
       }
-      if (walker.downed) stepRagdoll(walker.doll, dt);
+      if (walker.downed && stepRagdoll(walker.doll, dt)) onSound('fall', walker);
       walker.fall = walker.downed
         ? Math.min(1, walker.fall + dt / fallDuration)
         : Math.max(0, walker.fall - dt / riseDuration);
@@ -287,6 +288,7 @@ export function createPaintball(onHit, reduceMotion = false, security) {
                 target.react = .42;
               }
             }
+            onSound('splat', ball);
             onHit(++hits, { x: ball.x, y: ball.y, z: ball.z, area: ball.area });
           }
         }

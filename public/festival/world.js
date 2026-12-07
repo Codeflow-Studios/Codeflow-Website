@@ -29,6 +29,7 @@ import { groupieTent } from './camping-layout.js';
 import { addBarberTent } from './barber.js';
 import { addCamping } from './camping.js';
 import { createWheelCabin } from './wheel-cabin.js';
+import { createQuestSight } from './quests.js';
 import { addSecurityModels } from './security-model.js';
 import { merchStand } from './merch-layout.js';
 import { addMerchStand } from './merch-stand.js';
@@ -57,7 +58,7 @@ function makeTexture(width, height, paint) {
   return texture;
 }
 
-export function createWorld(container, reduceMotion, paintball, service, security) {
+export function createWorld(container, reduceMotion, paintball, service, security, sound) {
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(dark, 0);
@@ -700,7 +701,9 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   const updateCamping = addCamping(THREE, scene, evergreen, reduceMotion, loading, campingWalkers);
   const updateVip = addVip(THREE, scene, evergreen, reduceMotion, loading, service);
   const updateBarber = addBarberTent(THREE, scene, reduceMotion, loading);
-  const wheelCabin = createWheelCabin(THREE, reduceMotion, loading);
+  const wheelCabin = createWheelCabin(THREE, reduceMotion, loading, sound);
+  const questSight = createQuestSight(scene, camera);
+  wheelCabin.questSight = createQuestSight(wheelCabin.scene, wheelCabin.camera);
   const animateSecurity = addSecurityModels(THREE, scene, security.guards, loading);
   const pickup = new THREE.Group();
   pickup.scale.setScalar(1.24);
@@ -841,5 +844,5 @@ export function createWorld(container, reduceMotion, paintball, service, securit
   }
 
   resize();
-  return { resize, frame, project, rig, prepare, openWheelCabin, frameWheelCabin };
+  return { resize, frame, project, rig, prepare, questSight, openWheelCabin, frameWheelCabin };
 }

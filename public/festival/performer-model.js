@@ -2,7 +2,7 @@ import { addArtistHead } from './artist-head.js';
 import { sculptGauthierOutfit } from './gauthier-outfit.js';
 import { sculptMatarOutfit } from './matar-outfit.js';
 import { markerGrip, markerTip } from './paintball.js';
-import { drinkAnimationTime, drinkLift, drinkPickupTime, playerFloorHeight } from './layout.js';
+import { drinkAnimationTime, drinkLift, drinkPickupTime, playerFloorHeight, retchDuration, sicknessPose } from './layout.js';
 
 const supportGrip = { x: .10, y: -.005, z: .22 };
 
@@ -291,6 +291,13 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     elbow.quaternion.setFromUnitVectors(lowerAxis, lower);
   }
 
+  const drops = new THREE.Group();
+  drops.visible = false;
+  scene.add(drops);
+  const dropShape = new THREE.IcosahedronGeometry(.044, 0);
+  const dropMaterial = new THREE.MeshStandardMaterial({ color: '#66764c', roughness: .64 });
+  for (let i = 0; i < 10; i++) drops.add(new THREE.Mesh(dropShape, dropMaterial));
+
   let active='',phase=0,weight=0,facing=0, lateral=0,longitudinal=0, run=0;
   return (player,dt,time,overview,reduceMotion)=>{
     const id=player.artist==='matar'?'matar':'gauthier';
@@ -324,7 +331,8 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
     model.pelvis.rotation.y=stride*.045*motion*longitudinal;
     model.pelvis.rotation.z=-lateral*.035*motion+stagger;
     const drinking = player.drinking !== null && !overview;
-    const equipped = player.hasPaintball && !drinking;
+    const sick = player.sickness != null && !overview;
+    const equipped = player.hasPaintball && !drinking && !sick;
     model.marker.visible = equipped;
     model.cup.visible = drinking && player.drinking * drinkAnimationTime >= drinkPickupTime;
     model.chest.rotation.set((equipped ? .08 : 0)+(.055+.111*run)*motion*longitudinal,
@@ -359,6 +367,34 @@ export function createPerformer(THREE, scene, pickupGroup, loading) {
       target.copy(model.cup.position);
       target.x -= .055;
       reachHand(hand);
+    }
+    drops.visible = false;
+    if (sick) {
+      const elapsed = player.sickness;
+      const { bend, heave, wipe, wipeTravel } = sicknessPose(elapsed);
+      model.pelvis.position.y -= .37 * bend;
+      model.chest.rotation.set(bend + heave, 0, -.10 * wipe);
+      model.head.rotation.set(-.34 * bend, -.20 * wipe, -.11 * wipe);
+      const hand = model.arms[0];
+      if (wipe > 0) {
+        target.set(-.36 + .53 * wipeTravel * wipe, .39 + (model.head.position.y - .47) * wipe, .29);
+        reachHand(hand);
+      } else {
+        for (const arm of model.arms) {
+          target.set(arm.side * .28, -.16, .43);
+          reachHand(arm);
+        }
+      }
+      drops.visible = elapsed >= .22 && elapsed < retchDuration - .16;
+      drops.position.copy(model.root.position);
+      drops.rotation.y = facing;
+      if (drops.visible) for (const [index, drop] of drops.children.entries()) {
+        const age = reduceMotion ? .42 : (elapsed * 2.45 + index * .125) % 1;
+        const spread = Math.sin(index * 2.4) * .17;
+        drop.visible = index % 4 !== 0 || Math.sin(elapsed * 11) > -.35;
+        drop.position.set(spread * age, Math.max(.035, 1.16 + .14 * age - 1.78 * age * age), .63 + age * .86);
+        drop.scale.setScalar(1 - age * .53);
+      }
     }
     for(const {side,hip,knee,foot} of model.legs){
       // Target the sole first so the planted foot sits flat while the pelvis moves.

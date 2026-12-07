@@ -228,14 +228,17 @@ export function addScenery(THREE, scene, reduceMotion) {
     const spot = [0, 5, -5, 9, -9].map(offset => edge === 2 ? [x, z + offset] : [x + offset, z]).find(([px, pz]) =>
       (edge === 2 ? pz <= -46 : Math.abs(px) >= 54) &&
       clearOfTravelRoutes(px, pz, crownRadius) && !developedGround(px, pz, crownRadius));
-    if (spot) {
+    // These two crowns grow through the VIP deck beside the bar.
+    const removed = spot && [[-61.894, 14.864], [-60.269, 16.976]].some(([x, z]) =>
+      Math.abs(spot[0] - x) < .001 && Math.abs(spot[1] - z) < .001);
+    if (spot && !removed) {
       part(group, deciduousTrunk, matte, '#4d504d', spot[0], size * .30, spot[1], size * .11, size * .6, size * .11);
     }
     for (let i = 0; i < 7; i++) {
       const a = i * 2.4;
       const r = i === 0 ? 0 : .18 * size;
       const y = size * (i === 0 ? .88 : .69 + random() * .08);
-      if (!spot) continue;
+      if (!spot || removed) continue;
       part(group, bough, matte, ['#33534f', '#456452', '#526e5a', '#456565'][i % 4],
         spot[0] + Math.sin(a) * r, y, spot[1] + Math.cos(a) * r, size * .57, size * .47, size * .55, a);
     }

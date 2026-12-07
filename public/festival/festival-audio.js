@@ -1,14 +1,16 @@
+import { prepareSoundEffects } from './sound-effects.js';
+
 const crowdFile = 'crowd-loop.mp3';
 const magicFile = 'magic.wav';
 const clipCount = 7;
-const fadeOut = .16;
 
 export function createFestivalAudio() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   const buffers = new Map();
-  let context, output, ambience, drinks, crowd, drink, magic;
-  let nextDrink = 1, drinkRequest = 0, active = false, unlocked = false, sleepTimer = 0, loadingCrowd = false;
-  let waking;
+  let context, output, ambience, drinks, crowd, drink, magic, effects;
+  let nextDrink = 1, drinkRequest = 0, active = false, unlocked = false, loadingCrowd = false;
+  let preparation;
+  let footVariant = 0;
 
   function load(file) {
     if (!buffers.has(file)) {
@@ -57,12 +59,11 @@ export function createFestivalAudio() {
 
   function wake() {
     if (context.state === 'running') return Promise.resolve(true);
-    waking ??= context.resume().then(() => true, () => false).finally(() => { waking = null; });
-    return waking;
+    // A previous resume can remain pending until iOS receives a trusted gesture.
+    return context.resume().then(() => true, () => false);
   }
 
   function updatePlayback() {
-    clearTimeout(sleepTimer);
     if (active) {
       void wake().then(ready => {
         if (!active || !ready) return;
@@ -71,9 +72,6 @@ export function createFestivalAudio() {
       });
     } else {
       gain(output, 0, .023);
-      sleepTimer = setTimeout(() => {
-        if (!active && context.state === 'running') void context.suspend().catch(() => {});
-      }, fadeOut * 1000);
     }
   }
 
@@ -89,12 +87,13 @@ export function createFestivalAudio() {
     drinks = context.createGain();
     drinks.gain.value = .60;
     drinks.connect(output);
+    effects = prepareSoundEffects(context);
   }
 
   async function unlock() {
     try {
       initialize();
-      if (!context || (unlocked && !active)) return;
+      if (!context) return;
       if (await wake()) {
         unlocked = true;
         updatePlayback();
@@ -102,16 +101,44 @@ export function createFestivalAudio() {
     } catch { /* Audio availability depends on the browser. */ }
   }
 
-  for (const event of ['pointerup', 'keydown']) addEventListener(event, unlock, true);
+  function preload() {
+    if (!preparation) preparation = (async () => {
+      initialize();
+      if (!context) return;
+      await Promise.allSettled([
+        load(crowdFile), load(magicFile),
+        ...Array.from({ length: clipCount }, (_, index) => load(`drink-${index + 1}.mp3`)),
+      ]);
+    })().catch(() => {});
+    return preparation;
+  }
+
+  for (const event of ['click', 'pointerup', 'touchend', 'keydown']) {
+    addEventListener(event, () => { if (active) void unlock(); }, { capture: true, passive: true });
+  }
+
+  function playEffect(name, level = 1, speed = 1, buffer = effects?.[name]) {
+    if (!buffer || context.state !== 'running' || !active) return;
+    const gainNode = context.createGain();
+    gainNode.gain.value = level * (magic ? .4 : 1);
+    gainNode.connect(output);
+    const node = source(buffer, gainNode);
+    node.playbackRate.value = speed;
+    node.onended = () => { node.disconnect(); gainNode.disconnect(); };
+    node.start();
+    return node;
+  }
+
+  function footstep(style, wood) {
+    const variants = effects?.[wood ? 'wood' : 'grass'][style];
+    if (variants) playEffect(null, .46 + style * .14, .94 + Math.random() * .12,
+      variants[footVariant++ % variants.length]);
+  }
 
   function setActive(value) {
     if (active === value) return;
     active = value;
     if (unlocked) updatePlayback();
-  }
-
-  function prepareDrink() {
-    if (context) void load(`drink-${nextDrink}.mp3`).catch(() => {});
   }
 
   async function playDrink() {
@@ -140,10 +167,6 @@ export function createFestivalAudio() {
       };
       node.start();
     } catch { /* Keep the drink result even when a clip fails to load. */ }
-  }
-
-  function prepareMagic() {
-    if (context) void load(magicFile).catch(() => {});
   }
 
   async function playMagic() {
@@ -176,9 +199,7 @@ export function createFestivalAudio() {
   }
 
   return {
-    setActive, prepareDrink, playDrink, prepareMagic, playMagic,
+    preload, unlock, playEffect, footstep, setActive, playDrink, playMagic,
     get context() { return context; },
-    get output() { return output; },
-    get active() { return active; },
   };
 }
