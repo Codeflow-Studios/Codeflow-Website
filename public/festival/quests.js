@@ -127,25 +127,25 @@ export function createQuests(list, notification, claimBonus, sound) {
 
   const queue = [];
   let announcing = false;
-  function announce() {
+  async function announce() {
     if (!queue.length) {
       announcing = false;
       return;
     }
     announcing = true;
     notification.hidden = false;
-    const { message, finale } = queue.shift();
+    const { message, finale, id } = queue.shift();
     notification.textContent = message;
     notification.classList.toggle('quest-finale', Boolean(finale));
     notification.classList.remove('quest-reveal');
     void notification.offsetWidth;
     notification.classList.add('quest-reveal');
-    sound?.playEffect('horn', .62);
+    const seconds = await sound?.playDiscovery(id) ?? 0;
     setTimeout(() => {
       notification.hidden = true;
       notification.textContent = '';
       announce();
-    }, messageDuration);
+    }, Math.max(messageDuration, seconds * 1000 + 100));
   }
 
   function discover(id) {
@@ -154,7 +154,7 @@ export function createQuests(list, notification, claimBonus, sound) {
     found.add(id);
     completeRow(id);
     try { localStorage.setItem(storageKey, JSON.stringify([...found])); } catch { /* Progress still works for this visit. */ }
-    queue.push({ message: id === 'magic' ? 'Magic gebruikt!' : quest.name + ' gevonden!' });
+    queue.push({ id, message: id === 'magic' ? 'Magic gebruikt!' : quest.name + ' gevonden!' });
     if (id === 'magic' && notified && hiddenQuests.every(quest => found.has(quest.id))) {
       queue.push({ message: 'Alle quests voltooid!', finale: true });
     }
