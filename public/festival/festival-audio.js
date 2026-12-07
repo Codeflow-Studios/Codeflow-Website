@@ -3,6 +3,11 @@ import { prepareSoundEffects } from './sound-effects.js';
 const crowdFile = 'crowd-loop.mp3?v=december-crowd-1';
 const magicFile = 'magic.wav';
 const clipCount = 7;
+// Real recordings edited by TinyWorlds, released under CC0 on OpenGameArt.
+const footstepFiles = {
+  ground: ['leaves01', 'leaves02', 'mud02'],
+  wood: ['wood01', 'wood02', 'wood03'],
+};
 const discoveryFiles = new Map([
   ['tour', 'discovery-tour.mp3'],
   ['manager', 'discovery-manager.mp3'],
@@ -18,6 +23,7 @@ export function createFestivalAudio() {
   let nextDrink = 1, drinkRequest = 0, active = false, unlocked = false, loadingCrowd = false;
   let preparation;
   let footVariant = 0;
+  const footstepSounds = new Map();
 
   function load(file) {
     if (!buffers.has(file)) {
@@ -115,6 +121,9 @@ export function createFestivalAudio() {
       await Promise.allSettled([
         load(crowdFile), load(magicFile),
         ...Array.from(discoveryFiles.values(), load),
+        ...Object.values(footstepFiles).flat().map(async variant => {
+          footstepSounds.set(variant, await load(`footstep-${variant}.mp3`));
+        }),
         ...Array.from({ length: clipCount }, (_, index) => load(`drink-${index + 1}.mp3`)),
       ]);
     })().catch(() => {});
@@ -152,9 +161,10 @@ export function createFestivalAudio() {
   }
 
   function footstep(style, wood) {
-    const variants = effects?.[wood ? 'wood' : 'grass'][style];
-    if (variants) playEffect(null, .46 + style * .14, .94 + Math.random() * .12,
-      variants[footVariant++ % variants.length]);
+    const sequence = footstepFiles[wood ? 'wood' : 'ground'];
+    const index = footVariant++ % sequence.length;
+    const sample = footstepSounds.get(sequence[index]) ?? effects?.[wood ? 'wood' : 'grass'][style][index];
+    if (sample) playEffect(null, [.28, .40, .52, .66][style], .93 + style * .055 + Math.random() * .08, sample);
   }
 
   function setActive(value) {
