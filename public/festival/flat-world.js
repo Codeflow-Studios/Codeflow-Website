@@ -1,4 +1,4 @@
-import { barServingTime, barSides, benches, drinkAnimationTime, drinkLift, drinkPickupTime, festivalBar, festivalFences, grounds, inTown, lanterns, mainGateFence, paths, sideStands, stagePad, trees, venues } from './layout.js';
+import { barServingTime, barSides, benches, drinkAnimationTime, drinkLift, drinkPickupTime, retchDuration, sicknessPose, festivalBar, festivalFences, grounds, inTown, lanterns, mainGateFence, paths, sideStands, stagePad, trees, venues } from './layout.js';
 import { merchCanopy, merchFoot, merchNeonPower, merchStand } from './merch-layout.js';
 import { drawMarquee } from './stage-murals.js';
 import { markerGrip, markerTip, paintballHover, paintDots, paintFlashTime, paintTrailStart } from './paintball.js';
@@ -415,8 +415,32 @@ export function createFlatWorld(container, paintball, service, security) {
       const side = (player.strafe || 0) * Math.min(1,player.speed/6);
       const sway = reduceMotion.matches ? 0 : side*Math.sin(time*12)*.12;
       ctx.translate(sway,0);
+      const sick = player.sickness != null;
+      const pose = sick ? sicknessPose(player.sickness) : null;
+      ctx.save();
+      if (pose) {
+        ctx.translate(0, .68);
+        ctx.rotate(-.43 * pose.bend);
+        ctx.scale(1, 1 - .30 * pose.bend);
+        ctx.translate(0, -.68);
+      }
       ctx.drawImage(sprite, -width / 2, .68 - size - height*1.45, width, size);
-      if (player.drinking !== null) {
+      ctx.restore();
+      if (sick) {
+        if (pose.wipe > 0) {
+          ctx.strokeStyle = '#363242';
+          ctx.lineWidth = .30;
+          ctx.beginPath();
+          ctx.moveTo(-.55, -2.35);
+          ctx.lineTo(-.72 + 1.18 * pose.wipeTravel, -3.08);
+          ctx.stroke();
+        } else if (player.sickness > .22 && player.sickness < retchDuration - .16) {
+          for (let index = 0; index < 5; index++) {
+            const age = (player.sickness * 2.1 + index * .2) % 1;
+            rectangle(-1.1 - age * .32, -2.55 + age * age * 2.35, .13, .17, '#83915c');
+          }
+        }
+      } else if (player.drinking !== null) {
         const lift = drinkLift(player.drinking);
         const x = -.97 + .78 * lift;
         const y = -2.40 - 1.07 * lift - height * 1.45;

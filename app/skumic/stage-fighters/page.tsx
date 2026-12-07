@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function StageFightersPage() {
-  return <SkumicGamePage title="Stage Fighters" src="https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/?v=fighter-landscape-1" />;
+  return <SkumicGamePage title="Stage Fighters" src="https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/?v=fighter-pixel-controls-1" />;
 }

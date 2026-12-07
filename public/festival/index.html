@@ -19,18 +19,19 @@
         "/festival/barber-layout.js": "/festival/barber-layout.js?v=barber-rooftop-1",
         "/festival/barber.js": "/festival/barber.js?v=hidden-quests-1",
         "/festival/camera.js": "/festival/camera.js?v=festival-town-walk-1",
-        "/festival/camping.js": "/festival/camping.js?v=festival-magic-audio-1",
+        "/festival/camping.js": "/festival/camping.js?v=camping-dealer-1",
         "/festival/camping-layout.js": "/festival/camping-layout.js?v=festival-magic-audio-1",
         "/festival/characters.js": "/festival/characters.js?v=festival-fences-arcade-1",
         "/festival/console-lighting.js": "/festival/console-lighting.js?v=dixie-dash-1",
         "/festival/construction-fence.js": "/festival/construction-fence.js?v=festival-fences-arcade-1",
+        "/festival/dealer-model.js": "/festival/dealer-model.js?v=camping-dealer-1",
         "/festival/crowd-models.js": "/festival/crowd-models.js?v=festival-lawns-1",
-        "/festival/festival-audio.js": "/festival/festival-audio.js?v=festival-magic-audio-1",
-        "/festival/flat-world.js": "/festival/flat-world.js?v=festival-magic-audio-1",
+        "/festival/festival-audio.js": "/festival/festival-audio.js?v=festival-sfx-1",
+        "/festival/flat-world.js": "/festival/flat-world.js?v=festival-release-1",
         "/festival/forest.js": "/festival/forest.js?v=festival-clear-roads-1",
         "/festival/gauthier-outfit.js": "/festival/gauthier-outfit.js?v=festival-security-1",
         "/festival/ground-light.js": "/festival/ground-light.js?v=skumic-night-1",
-        "/festival/layout.js": "/festival/layout.js?v=festival-magic-audio-1",
+        "/festival/layout.js": "/festival/layout.js?v=festival-sfx-1",
         "/festival/lawns.js": "/festival/lawns.js?v=festival-fences-arcade-1",
         "/festival/magic-trip.js": "/festival/magic-trip.js?v=festival-magic-audio-1",
         "/festival/map.js": "/festival/map.js?v=festival-town-walk-1",
@@ -39,20 +40,21 @@
         "/festival/merch-stand.js": "/festival/merch-stand.js?v=merch-neon-1",
         "/festival/night-sky.js": "/festival/night-sky.js?v=festival-town-walk-1",
         "/festival/paintball-visuals.js": "/festival/paintball-visuals.js?v=barber-rooftop-1",
-        "/festival/paintball.js": "/festival/paintball.js?v=festival-fences-arcade-1",
+        "/festival/paintball.js": "/festival/paintball.js?v=festival-sfx-1",
         "/festival/parking-layout.js": "/festival/parking-layout.js?v=camping-1",
         "/festival/parking.js": "/festival/parking.js?v=festival-clear-roads-1",
-        "/festival/performer-model.js": "/festival/performer-model.js?v=festival-magic-audio-1",
+        "/festival/performer-model.js": "/festival/performer-model.js?v=festival-sfx-1",
         "/festival/pixel-renderer.js": "/festival/pixel-renderer.js?v=marker-aim-1",
         "/festival/portrait.js": "/festival/portrait.js?v=hidden-quests-1",
-        "/festival/quests.js": "/festival/quests.js?v=festival-magic-audio-1",
-        "/festival/ragdoll.js": "/festival/ragdoll.js?v=paint-ragdoll-1",
-        "/festival/scenery.js": "/festival/scenery.js?v=festival-clear-roads-1",
+        "/festival/quests.js": "/festival/quests.js?v=festival-release-1",
+        "/festival/ragdoll.js": "/festival/ragdoll.js?v=festival-sfx-1",
+        "/festival/scenery.js": "/festival/scenery.js?v=festival-sfx-1",
         "/festival/security-model.js": "/festival/security-model.js?v=security-return-1",
         "/festival/security.js": "/festival/security.js?v=security-return-1",
         "/festival/skyline.js": "/festival/skyline.js?v=festival-town-walk-1",
         "/festival/sprint.js": "/festival/sprint.js?v=festival-magic-audio-1",
         "/festival/surroundings.js": "/festival/surroundings.js?v=festival-lawns-1",
+        "/festival/sound-effects.js": "/festival/sound-effects.js?v=festival-sfx-1",
         "/festival/stage-art.js": "/festival/stage-art.js?v=console-128",
         "/festival/stage-murals.js": "/festival/stage-murals.js?v=dixie-dash-1",
         "/festival/stand-scores.js": "/festival/stand-scores.js?v=champs-letter-1",
@@ -61,8 +63,8 @@
         "/festival/tour-manager-motion.js": "/festival/tour-manager-motion.js?v=camping-1",
         "/festival/vip-layout.js": "/festival/vip-layout.js?v=barber-rooftop-1",
         "/festival/vip.js": "/festival/vip.js?v=festival-clear-roads-1",
-        "/festival/wheel-cabin.js": "/festival/wheel-cabin.js?v=wheel-counter-1",
-        "/festival/world.js": "/festival/world.js?v=festival-fences-arcade-1"
+        "/festival/wheel-cabin.js": "/festival/wheel-cabin.js?v=festival-sfx-1",
+        "/festival/world.js": "/festival/world.js?v=festival-release-1"
       }
     }
   </script>
@@ -164,7 +166,10 @@
     <button id="paint" class="jump-button paint-button" type="button" aria-label="Paintball schieten" hidden>Paint</button>
     <button id="sprint" class="jump-button sprint-button" type="button" aria-label="Rennen" aria-pressed="false" hidden>Ren</button>
     <div id="notice" class="notice" aria-live="polite" hidden></div>
-    <div id="loading" class="loading" role="status">Festivalterrein en locaties laden…</div>
+    <div id="loading" class="loading">
+      <p role="status">Festivalterrein en geluid laden…</p>
+      <button id="festival-start" class="play-button" type="button" hidden>Start festival</button>
+    </div>
     <noscript><p class="loading">Zet JavaScript aan om het festivalterrein te spelen.</p></noscript>
   </main>
 
@@ -199,6 +204,7 @@
     <div id="game-view" class="game-view"></div>
   </dialog>
   <dialog id="wheel-dialog" aria-label="Cabine bovenaan het reuzenrad">
+    <div id="wheel-aim" class="paint-aim" aria-hidden="true" hidden></div>
     <div class="wheel-actions">
       <button type="button" id="wheel-back" autofocus aria-keyshortcuts="E"><kbd aria-hidden="true">E</kbd> GA TERUG NAAR HET FESTIVAL</button>
       <button type="button" id="wheel-slap" aria-keyshortcuts="B"><kbd aria-hidden="true">B</kbd> BITCHSLAP</button>
@@ -212,6 +218,6 @@
   <dialog id="ejection-dialog" aria-labelledby="ejection-text">
     <p id="ejection-text">BUITENGESMETEN!</p>
   </dialog>
-  <script type="module" src="/festival/main.js?v=festival-magic-audio-1"></script>
+  <script type="module" src="/festival/main.js?v=festival-release-1"></script>
 </body>
 </html>
