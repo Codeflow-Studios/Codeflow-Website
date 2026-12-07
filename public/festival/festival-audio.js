@@ -1,6 +1,6 @@
 import { prepareSoundEffects } from './sound-effects.js';
 
-const crowdFile = 'crowd-loop.mp3';
+const crowdFile = 'crowd-loop.mp3?v=december-crowd-1';
 const magicFile = 'magic.wav';
 const clipCount = 7;
 
