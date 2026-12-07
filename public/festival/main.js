@@ -888,8 +888,13 @@ async function start() {
     const aspect = worldElement.clientWidth / Math.max(1, worldElement.clientHeight);
     wheelDialog.style.setProperty('--wheel-action-y', `${cabin.resize(aspect)}%`);
   }
+  function drawStartup() {
+    world.frame(player, 0, performance.now() / 1000, null, null);
+    if (!mapContent.hidden) drawMap(player, marked, visited);
+  }
   new ResizeObserver(() => {
     world.resize();
+    if (starting) drawStartup();
     if (wheelDialog.open) positionCabinControls();
   }).observe(worldElement);
   wheelSlap.addEventListener('click', () => cabin?.slap());
@@ -1025,7 +1030,7 @@ async function start() {
     requestAnimationFrame(animate);
   }
   // Paint the entrance before opening any startup prompt, including the score dialog.
-  world.frame(player, 0, performance.now() / 1000, null, null);
+  drawStartup();
   const loading = $('loading');
   loading.classList.add('loading-ready');
   await preloadedAudio;
