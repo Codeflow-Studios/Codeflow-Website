@@ -56,7 +56,10 @@ function createStore(dir, now) {
     'CREATE TABLE IF NOT EXISTS arcade_sessions (token TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id), expires INTEGER NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS arcade_runs (id TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id), game TEXT NOT NULL, started INTEGER NOT NULL, score INTEGER, finished INTEGER);' +
     'CREATE TABLE IF NOT EXISTS highscores (game TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id), score INTEGER NOT NULL, achieved INTEGER NOT NULL, PRIMARY KEY (game,player));' +
+    'CREATE TABLE IF NOT EXISTS highscores_20261208 (game TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id), score INTEGER NOT NULL, achieved INTEGER NOT NULL, PRIMARY KEY (game,player));' +
     'CREATE INDEX IF NOT EXISTS scores_order ON highscores(game,score DESC,achieved,player);' +
+    'CREATE INDEX IF NOT EXISTS scores_order_20261208 ON highscores_20261208(game,score DESC,achieved,player);' +
+    'CREATE TABLE IF NOT EXISTS arcade_score_resets (edition TEXT PRIMARY KEY, started INTEGER NOT NULL);' +
     'CREATE INDEX IF NOT EXISTS active_runs ON arcade_runs(player,started);' +
     'CREATE INDEX IF NOT EXISTS expired_sessions ON arcade_sessions(expires);'
   );
@@ -66,6 +69,12 @@ function createStore(dir, now) {
     try { const value = fn(); db.exec('COMMIT'); return value; }
     catch (error) { db.exec('ROLLBACK'); throw error; }
   }
+  // The previous table is kept as an archive. Only post-reset rounds can rank in the new table.
+  const reset = transact(() => {
+    const edition = '2026-12-08';
+    sql('INSERT OR IGNORE INTO arcade_score_resets(edition,started) VALUES(?,?)').run(edition, now());
+    return sql('SELECT started FROM arcade_score_resets WHERE edition=?').get(edition).started;
+  });
   const newPlayer = sql('INSERT INTO players(email,alias,joined) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING');
   const setName = sql('INSERT INTO player_names(player,name) VALUES(?,?) ON CONFLICT(player) DO NOTHING');
   const lookupPlayer = sql('SELECT id,alias FROM players WHERE email=?');
@@ -81,8 +90,8 @@ function createStore(dir, now) {
   const newRun = sql('INSERT INTO arcade_runs(id,player,game,started) VALUES(?,?,?,?)');
   const getRun = sql('SELECT game,started,score,finished FROM arcade_runs WHERE id=? AND player=?');
   const finishRun = sql('UPDATE arcade_runs SET score=?,finished=? WHERE id=?');
-  const upsertBest = sql('INSERT INTO highscores VALUES (?,?,?,?) ON CONFLICT(game,player) DO UPDATE SET score=excluded.score, achieved=excluded.achieved WHERE excluded.score>highscores.score');
-  const addWin = sql('INSERT INTO highscores VALUES (?,?,1,?) ON CONFLICT(game,player) DO UPDATE SET score=highscores.score+1, achieved=excluded.achieved');
+  const upsertBest = sql('INSERT INTO highscores_20261208 VALUES (?,?,?,?) ON CONFLICT(game,player) DO UPDATE SET score=excluded.score, achieved=excluded.achieved WHERE excluded.score>highscores_20261208.score');
+  const addWin = sql('INSERT INTO highscores_20261208 VALUES (?,?,1,?) ON CONFLICT(game,player) DO UPDATE SET score=highscores_20261208.score+1, achieved=excluded.achieved');
   const unlockQuestBonus = sql('INSERT INTO player_quest_bonus(player) VALUES(?) ON CONFLICT(player) DO NOTHING');
   const lookupQuestBonus = sql('SELECT player FROM player_quest_bonus WHERE player=?');
   const lookupName = sql('SELECT name FROM player_names WHERE player=?');
@@ -91,7 +100,7 @@ function createStore(dir, now) {
     SELECT highscores.player, highscores.achieved, ${publicAlias}, players.email,
       CASE WHEN player_quest_bonus.player IS NOT NULL AND highscores.game <> 'fighters'
         THEN highscores.score + (highscores.score + 5) / 10 ELSE highscores.score END AS score
-    FROM highscores
+    FROM highscores_20261208 AS highscores
     JOIN players ON players.id=highscores.player
     LEFT JOIN player_names ON player_names.player=players.id
     LEFT JOIN player_quest_bonus ON player_quest_bonus.player=highscores.player
@@ -132,7 +141,7 @@ function createStore(dir, now) {
   function finish(player, id, score) {
     return transact(() => {
       const run = getRun.get(id, player.id);
-      if (!run || now() - run.started > day) fail(404, 'Deze ronde is verlopen.');
+      if (!run || run.started < reset || now() - run.started > day) fail(404, 'Deze ronde is verlopen.');
       if (run.finished === null) {
         const seconds = (now() - run.started) / 1000;
         const game = arcadeGames[run.game];
