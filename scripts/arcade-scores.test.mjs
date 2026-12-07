@@ -164,3 +164,59 @@ test('arcade scores stay private and persist across server restarts', async t =>
   assert.equal((await api('register', { email: 'score-two@example.test' })).data.questBonus, true);
   assert.deepEqual((await api('leaderboard?game=rave')).data.leaders, topRave);
 });
+
+test('the 8 December reset archives all previous scores and applies only once', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const dbDir = mkdtempSync(join(tmpdir(), 'skumic-reset-test-'));
+  const file = join(dbDir, 'scores.sqlite');
+  const time = Date.UTC(2026, 11, 8);
+  const legacy = new DatabaseSync(file);
+  legacy.exec(`
+    CREATE TABLE players (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, alias TEXT NOT NULL UNIQUE, joined INTEGER NOT NULL);
+    CREATE TABLE highscores (game TEXT NOT NULL, player INTEGER NOT NULL REFERENCES players(id),
+      score INTEGER NOT NULL, achieved INTEGER NOT NULL, PRIMARY KEY (game,player));
+    CREATE TABLE arcade_runs (id TEXT PRIMARY KEY, player INTEGER NOT NULL REFERENCES players(id),
+      game TEXT NOT NULL, started INTEGER NOT NULL, score INTEGER, finished INTEGER);
+    INSERT INTO players VALUES (1, 'fixture@example.test', 'Testspeler', 0);
+    INSERT INTO highscores VALUES ('crowd', 1, 900, 0), ('fighters', 1, 10, 0), ('dixie', 1, 500, 0), ('rave', 1, 800, 0);
+  `);
+  const oldTicket = '3'.repeat(36);
+  legacy.prepare('INSERT INTO arcade_runs(id,player,game,started) VALUES (?,1,?,?)').run(oldTicket, 'crowd', time - 1000);
+  legacy.close();
+
+  let clock = time;
+  let server;
+  const env = { SKUMIC_SCORE_DB_DIR: dbDir };
+  const open = async () => {
+    server = createAdminServer({ upstreamPort: 1, env, now: () => clock });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  };
+  const stop = () => new Promise(resolve => server.close(resolve));
+  t.after(async () => { if (server?.listening) await stop(); });
+  const api = async (path, data, token) => {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/skumic-scores/' + path, {
+      method: data ? 'POST' : 'GET',
+      headers: { Origin: 'https://codeflowstudios.be', ...(data ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    return { status: response.status, data: await response.json() };
+  };
+  await open();
+  for (const game of ['crowd', 'fighters', 'dixie', 'rave']) {
+    assert.deepEqual((await api('leaderboard?game=' + game)).data.leaders, []);
+  }
+  const { data: { token, alias } } = await api('register', { email: 'fixture@example.test' });
+  assert.equal(alias, 'Testspeler');
+  assert.equal((await api('finish', { run: oldTicket, score: 100 }, token)).status, 404);
+  const { data: { run } } = await api('run', { game: 'fighters' }, token);
+  clock += 5000;
+  assert.equal((await api('finish', { run, score: 1 }, token)).data.best, 1);
+  await stop();
+  await open();
+  assert.deepEqual((await api('leaderboard?game=fighters')).data.leaders, [{ alias: 'Testspeler', score: 1 }]);
+  assert.equal((await api('session', {}, token)).status, 200);
+  const archive = new DatabaseSync(file, { readOnly: true });
+  assert.equal(archive.prepare('SELECT count(*) AS total FROM highscores').get().total, 4);
+  archive.close();
+});
