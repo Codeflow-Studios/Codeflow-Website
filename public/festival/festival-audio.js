@@ -17,37 +17,93 @@ const discoveryFiles = new Map([
   ['booking', 'discovery-booking.mp3'],
   ['groupie', 'discovery-groupie.mp3'],
 ]);
+const audioFiles = [
+  crowdFile, magicFile, ...discoveryFiles.values(),
+  ...Object.values(footstepFiles).flat().map(variant => `footstep-${variant}.mp3`),
+  ...Array.from({ length: clipCount }, (_, index) => `drink-after-${String(index + 1).padStart(2, '0')}.mp3`),
+];
 
 export function createFestivalAudio() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   const buffers = new Map();
-  let context, output, ambience, drinks, crowd, drink, magic, effects;
+  const encoded = new Map();
+  const decodedFiles = new Set();
+  let context, output, ambience, drinks, crowd, drink, magic, effects, primedContext;
   let nextDrink = 1, drinkRequest = 0, active = false, unlocked = false, loadingCrowd = false;
-  let preparation;
+  let preparation, fetching;
+  let decoding = Promise.resolve();
   let footVariant = 0;
   let discoveryVoice, discoveryRequest = 0;
   const footstepSounds = new Map();
   const drinkSounds = [];
 
-  function load(file) {
-    if (!buffers.has(file)) {
+  function loadError(file, stage, cause) {
+    return Object.assign(new Error(`Festival audio ${stage} failed: ${file} (${cause?.message || cause})`, { cause }), { file, stage });
+  }
+
+  function fetchEncoded(file) {
+    if (!encoded.has(file)) {
       const controller = new AbortController();
       let timer;
-      const buffer = Promise.race([
+      const request = Promise.race([
         fetch(new URL(`./audio/${file}`, import.meta.url), { signal: controller.signal }).then(response => {
-          if (!response.ok) throw new Error(`Festival audio: ${response.status}`);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
           return response.arrayBuffer();
-        }).then(data => context.decodeAudioData(data)),
+        }),
         new Promise((_, reject) => {
           timer = setTimeout(() => {
+            reject(new Error('Download timed out after 45 seconds'));
             controller.abort();
-            reject(new Error(`Festival audio timed out: ${file}`));
           }, loadTimeout);
         }),
       ]).catch(error => {
-        buffers.delete(file);
-        throw error;
+        if (encoded.get(file) === request) encoded.delete(file);
+        throw loadError(file, 'fetch', error);
       }).finally(() => clearTimeout(timer));
+      encoded.set(file, request);
+    }
+    return encoded.get(file);
+  }
+
+  function prefetch() {
+    if (!fetching) fetching = Promise.all(audioFiles.map(file =>
+      decodedFiles.has(file) ? undefined : fetchEncoded(file),
+    )).then(() => {}, error => { fetching = undefined; throw error; });
+    return fetching;
+  }
+
+  function decode(file, data) {
+    let timer;
+    // The timer begins when this decode starts, not while it is waiting in line.
+    return Promise.race([
+      new Promise((resolve, reject) => {
+        // Decoders detach their input. Keep the downloaded bytes intact for retry.
+        const result = context.decodeAudioData(data.slice(0), resolve, reject);
+        // Support both callback-only WebKit and the current Promise interface.
+        if (result?.then) result.then(resolve, reject);
+      }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Decode timed out after 45 seconds')), loadTimeout);
+      }),
+    ]).catch(error => { throw loadError(file, 'decode', error); })
+      .finally(() => clearTimeout(timer));
+  }
+
+  function load(file) {
+    if (!buffers.has(file)) {
+      const buffer = fetchEncoded(file).then(data => {
+        // Avoid a burst of simultaneous native decoders beside the mobile 3D load.
+        const pending = decoding.then(() => decode(file, data));
+        decoding = pending.then(() => {}, () => {});
+        return pending;
+      }).then(value => {
+        decodedFiles.add(file);
+        encoded.delete(file);
+        return value;
+      }).catch(error => {
+        if (buffers.get(file) === buffer) buffers.delete(file);
+        throw error;
+      });
       buffers.set(file, buffer);
     }
     return buffers.get(file);
@@ -138,10 +194,34 @@ export function createFestivalAudio() {
     }
   }
 
+  function activateOutput() {
+    // Let supported mobile browsers treat the festival as explicit media playback.
+    try {
+      const session = globalThis.navigator?.audioSession;
+      if (session && session.type !== 'playback') session.type = 'playback';
+    } catch { /* Audio Session is optional; normal Web Audio activation still works. */ }
+  }
+
+  function primeOutput() {
+    if (primedContext === context || context.state === 'closed') return;
+    let node;
+    try {
+      // Start one zero-valued sample in the gesture to activate the mobile output.
+      node = source(context.createBuffer(1, 1, context.sampleRate), context.destination);
+      node.onended = () => node.disconnect();
+      node.start(0);
+      primedContext = context;
+    } catch {
+      try { node?.disconnect(); } catch { /* A primer must never block resume. */ }
+    }
+  }
+
   async function unlock() {
     try {
+      activateOutput();
       initialize();
       if (!context) return false;
+      primeOutput();
       if (await wake()) {
         unlocked = true;
         updatePlayback();
@@ -291,7 +371,7 @@ export function createFestivalAudio() {
   }
 
   return {
-    preload, unlock, playEffect, playDiscovery, footstep, setActive, playDrink, playMagic,
+    prefetch, preload, unlock, playEffect, playDiscovery, footstep, setActive, playDrink, playMagic,
     get context() { return context; },
   };
 }
