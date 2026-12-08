@@ -1,0 +1,24 @@
+Magic MP3 delivery variant
+
+Source: existing public/festival/audio/magic.wav in
+Codeflow-Studios/Codeflow-Website, retrieved through the GitHub connector.
+Verified Git blob SHA-1: 03052c07051d69e9898f87447fcb3e30219131e7
+Source SHA-256: c27e03c7776c21dcc172620a52ef5353e9f6bf95ca063b872ce9e7d40ee52bd9
+Source size: 2854296 bytes.
+Source format: stereo PCM 16-bit little-endian, 48000 Hz, 14.740000 seconds.
+The source WAV remains unchanged. This conversion does not assert a new license.
+
+Output: magic.mp3, encoded 2026-12-08 with FFmpeg 7.1.5 / libmp3lame,
+192 kbit/s CBR, compression_level 0, stereo 48000 Hz, write_xing=1.
+No gain adjustment, normalization, resampling, trimming, fades or loops.
+Encoder-delay/end-padding metadata preserves the complete decoded duration:
+707520 samples per channel, exactly 14.740000 seconds.
+Gapless metadata: skip 1105 leading encoder samples and 1007 trailing samples.
+Output size: 355436 bytes.
+Output SHA-256: ecd06009004503782fdf55d69c28c6e73d5e1a17ba0c1fd7861840cc11ca91cb
+
+The source peak is 1.0, with 17 samples at full scale. Float MP3 decoding
+reconstructs a peak of 1.009212375 (+0.079651 dBFS), with one sample above
+full scale. No hard limiter or normalization has been added. The existing
+festival magic playback gain of 0.76 brings this clip's peak to approximately
+0.767001405 (-2.304 dBFS) before the master output, preserving headroom.

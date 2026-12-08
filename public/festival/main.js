@@ -52,6 +52,7 @@ const security = createSecurity();
 const paintball = createPaintball((hits, impact) => {
   paintCount.textContent = `${hits} verftreffers`;
   lastHit = { ...impact, until: performance.now() + hitMarkerDuration };
+  if (impact.characterId) void audio.playDiscovery(impact.characterId, { replay: true });
 }, reduceMotion, security, (name, point) => {
   const distance = Math.hypot(point.x - player.x, point.z - player.z);
   const level = name === 'shot' ? .92 : (name === 'fall' ? .87 : .75) / (1 + distance / 13);
@@ -1092,3 +1093,4 @@ start().catch(error => {
   loading.hidden = false;
   loading.textContent = 'Het festivalterrein kon niet laden. Vernieuw de pagina.';
 });
+
