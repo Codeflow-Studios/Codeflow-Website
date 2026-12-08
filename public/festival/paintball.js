@@ -143,6 +143,10 @@ export function createPaintball(onHit, reduceMotion = false, security, onSound =
   const prAgent = { react: 0, paintTime: 0, color: paintColors[0] };
   const groupie = { react: 0, paintTime: 0, color: paintColors[0] };
   const stationary = [manager, bookingAgent, prAgent, groupie];
+  const hiddenCharacters = new Map([
+    [manager, 'manager'], [tourManager, 'tour'], [bookingAgent, 'booking'],
+    [prAgent, 'pr'], [groupie, 'groupie'],
+  ]);
   const startingPickup = { ...paintballPickup, dropped: false, heading: -.85, floor: 0, area: null };
   const pickup = { ...startingPickup };
   let cooldown = 0, fired = 0, hits = 0, timeSinceShot = Infinity;
@@ -289,7 +293,8 @@ export function createPaintball(onHit, reduceMotion = false, security, onSound =
               }
             }
             onSound('splat', ball);
-            onHit(++hits, { x: ball.x, y: ball.y, z: ball.z, area: ball.area });
+            onHit(++hits, { x: ball.x, y: ball.y, z: ball.z, area: ball.area,
+              characterId: hiddenCharacters.get(target) });
           }
         }
         if (blocked || target || ball.age >= flightTime) {

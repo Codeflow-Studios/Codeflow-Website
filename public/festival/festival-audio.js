@@ -1,7 +1,7 @@
 import { prepareSoundEffects } from './sound-effects.js';
 
 const crowdFile = 'crowd-loop.mp3?v=december-crowd-1';
-const magicFile = 'magic.wav';
+const magicFile = 'magic.mp3';
 const clipCount = 7;
 const loadTimeout = 45000;
 const unlockTimeout = 4000;
@@ -25,6 +25,7 @@ export function createFestivalAudio() {
   let nextDrink = 1, drinkRequest = 0, active = false, unlocked = false, loadingCrowd = false;
   let preparation;
   let footVariant = 0;
+  let discoveryVoice, discoveryRequest = 0;
   const footstepSounds = new Map();
   const drinkSounds = [];
 
@@ -158,7 +159,7 @@ export function createFestivalAudio() {
         load(crowdFile), load(magicFile),
         ...Array.from(discoveryFiles.values(), load),
         ...Object.values(footstepFiles).flat().map(async variant => {
-          footstepSounds.set(variant, await load(`footstep-${variant}.wav`));
+          footstepSounds.set(variant, await load(`footstep-${variant}.mp3`));
         }),
         ...Array.from({ length: clipCount }, async (_, index) => {
           drinkSounds[index] = await load(`drink-after-${String(index + 1).padStart(2, '0')}.mp3`);
@@ -186,18 +187,40 @@ export function createFestivalAudio() {
     return node;
   }
 
-  async function playDiscovery(id) {
-    const horn = playEffect('horn', .62);
-    if (!horn) return 0;
-    const hornEnd = context.currentTime + horn.buffer.duration;
+  async function playDiscovery(id, { replay = false } = {}) {
     const file = discoveryFiles.get(id);
-    if (!file) return horn.buffer.duration;
+    if (replay && (!file || !active || context?.state !== 'running')) return 0;
+    const horn = replay ? null : playEffect('horn', .62);
+    if (!replay && !horn) return 0;
+    const hornDuration = horn?.buffer.duration ?? 0;
+    if (!file) return hornDuration;
+    const request = ++discoveryRequest;
+    const hornEnd = context.currentTime + hornDuration;
     try {
       const buffer = await load(file);
-      const start = Math.max(hornEnd, context.currentTime);
-      const clip = playEffect(null, .76, 1, buffer, start);
-      return clip ? start - context.currentTime + buffer.duration : horn.buffer.duration;
-    } catch { return horn.buffer.duration; }
+      if (request !== discoveryRequest || !active || context.state !== 'running') return hornDuration;
+      const now = context.currentTime;
+      const start = Math.max(hornEnd, now);
+      // Repeated hits restart one voice instead of layering the same recording.
+      if (discoveryVoice) {
+        gain(discoveryVoice.volume, 0, .005);
+        discoveryVoice.node.stop(now + .025);
+      }
+      const volume = context.createGain();
+      volume.gain.value = 0;
+      volume.connect(output);
+      gain(volume, .76 * (magic ? .4 : 1), .004);
+      const node = source(buffer, volume);
+      const playback = { node, volume };
+      discoveryVoice = playback;
+      node.onended = () => {
+        node.disconnect();
+        volume.disconnect();
+        if (discoveryVoice === playback) discoveryVoice = null;
+      };
+      node.start(start);
+      return start - now + buffer.duration;
+    } catch { return hornDuration; }
   }
 
   function footstep(style, wood) {
@@ -272,3 +295,4 @@ export function createFestivalAudio() {
     get context() { return context; },
   };
 }
+

@@ -36,9 +36,9 @@ export const venues = [
   },
   {
     id: 'fighters', title: 'Stage Fighters', type: 'Meppn, detsn & dokkn',
-    color: '#ff9b88', cover: '/skumic/assets/meppn.webp', keyboard: true, scored: false,
+    color: '#ff9b88', cover: '/skumic/assets/meppn.webp', scored: false,
     x: -33, z: 0, width: 20, depth: 13, signHeight: 8.6,
-    doorX: -33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/?v=fighter-pixel-controls-1',
+    doorX: -33, doorZ: 11, url: 'https://codeflow-studios-production.up.railway.app/skumic-ranked/stage-fighters/?v=fighter-joystick-1',
   },
   {
     id: 'rave', title: 'Rave Rush', type: 'Bluvn goan met Skumic',

@@ -19,3 +19,21 @@ footstep-cement03.wav: start=1.876000, duration=0.250000, onset=8 ms
 footstep-cement04.wav: start=2.472000, duration=0.250000, onset=8 ms
 footstep-cement05.wav: start=3.687000, duration=0.250000, onset=8 ms
 footstep-cement06.wav: start=4.235000, duration=0.250000, onset=8 ms
+
+MP3 delivery variants (2026-12-08):
+footstep-cement01.mp3 through footstep-cement06.mp3 are encoded directly
+from the corresponding final WAV masters above. The WAVs remain unchanged.
+Encoder: FFmpeg 7.1.5, libmp3lame, 128 kbit/s CBR, compression_level 0,
+mono 24000 Hz, write_xing=1 with encoder-delay and end-padding metadata.
+No additional gain, normalization, trimming, resampling, fades or loops.
+Game playback gain remains 0.60, applied separately.
+
+All six MP3s decode to exactly 6000 mono samples (0.250000 seconds).
+Each is 5420 bytes; their hashes and decoded waveforms are distinct.
+Correlation against each WAV master shows zero-sample timing shift.
+Gapless metadata: skip 1105 leading encoder samples and 383 trailing samples.
+Decoded float peaks (dBFS), with no samples exceeding full scale:
+01: -3.485555; 02: -5.618280; 03: -3.447799;
+04: -4.923639; 05: -6.648682; 06: -6.688737.
+MP3 encoding is lossy; the source gain is unchanged, with natural codec
+reconstruction differences rather than any extra level adjustment.
