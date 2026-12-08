@@ -46,7 +46,8 @@ let stickX = 0, stickY = 0;
 let choosing = true;
 let inputMode = 'menu';
 const keys = {
-  q: ['q', 'KeyQ', 81], d: ['d', 'KeyD', 68], z: ['z', 'KeyZ', 90],
+  // Unity reads physical A/D/W/S keys; the guide displays their AZERTY labels.
+  a: ['a', 'KeyA', 65], d: ['d', 'KeyD', 68], w: ['w', 'KeyW', 87],
   s: ['s', 'KeyS', 83], u: ['u', 'KeyU', 85], k: ['k', 'KeyK', 75],
   o: ['o', 'KeyO', 79], p: ['p', 'KeyP', 80],
   ArrowLeft: ['ArrowLeft', 'ArrowLeft', 37], ArrowRight: ['ArrowRight', 'ArrowRight', 39],
@@ -125,8 +126,8 @@ function moveStick(event) {
   stickX = axis(x, stickX);
   stickY = axis(y, stickY);
   const next = [];
-  if (stickX) next.push(choosing ? (stickX < 0 ? 'ArrowLeft' : 'ArrowRight') : (stickX < 0 ? 'q' : 'd'));
-  if (stickY) next.push(choosing ? (stickY < 0 ? 'ArrowUp' : 'ArrowDown') : (stickY < 0 ? 'z' : 's'));
+  if (stickX) next.push(choosing ? (stickX < 0 ? 'ArrowLeft' : 'ArrowRight') : (stickX < 0 ? 'a' : 'd'));
+  if (stickY) next.push(choosing ? (stickY < 0 ? 'ArrowUp' : 'ArrowDown') : (stickY < 0 ? 'w' : 's'));
   setInput(stickPointer, next);
 }
 
@@ -170,7 +171,7 @@ addEventListener('skumic:status', event => {
 
 for (const [label, action] of [
   ['Kies', 'Enter'], ['Pauze', 'Escape'], ['Sla', 'u'], ['Trap', 'k'],
-  ['Uppercut', 'o'], ['Special', 'p'], ['Spring', 'z'],
+  ['Uppercut', 'o'], ['Special', 'p'], ['Spring', 'w'],
 ]) {
   const button = document.createElement('button');
   button.type = 'button';
