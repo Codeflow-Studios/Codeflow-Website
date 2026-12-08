@@ -255,6 +255,18 @@ for (const button of artistButtons) {
           artistAudioStatus.textContent = 'Tik nogmaals op je artiest om het geluid aan te zetten.';
           return;
         }
+        artistAudioStatus.textContent = 'Geluiden laden…';
+        try {
+          await audio.preload();
+        } catch (error) {
+          console.warn('Festival audio preparation failed', error);
+          artistAudioStatus.textContent = 'Niet alle geluiden konden laden. Tik opnieuw op je artiest.';
+          return;
+        }
+        if (audio.context?.state !== 'running') {
+          artistAudioStatus.textContent = 'Tik nogmaals op je artiest om het geluid aan te zetten.';
+          return;
+        }
       }
       player.artist = button.dataset.artist;
       try { localStorage.setItem(artistKey, player.artist); } catch { /* The selection works for this visit. */ }
@@ -884,7 +896,8 @@ function positionSigns(world) {
 
 async function start() {
   // Handle an early audio failure while the world is still being prepared.
-  const preloadedAudio = audio.preload().then(() => true, () => false);
+  // Fetch compressed audio early; the artist tap initializes and resumes audio before decoding.
+  void audio.prefetch?.().catch(error => console.warn('Festival audio prefetch failed', error));
   await Promise.all([
     document.fonts.load('400 24px "Press Start 2P"'),
     document.fonts.load('700 24px "Pixelify Sans"'),
@@ -1060,21 +1073,6 @@ async function start() {
   drawStartup();
   const loading = $('loading');
   loading.classList.add('loading-ready');
-  const audioMessage = loading.querySelector('p');
-  const retryButton = $('festival-retry');
-  audioMessage.textContent = 'Geluiden laden…';
-  let audioReady = await preloadedAudio;
-  while (!audioReady) {
-    audioMessage.textContent = 'Niet alle geluiden konden laden. Probeer opnieuw.';
-    retryButton.hidden = false;
-    retryButton.disabled = false;
-    retryButton.focus({ preventScroll: true });
-    await new Promise(resolve => retryButton.addEventListener('click', resolve, { once: true }));
-    retryButton.disabled = true;
-    audioMessage.textContent = 'Geluiden laden…';
-    audioReady = await audio.preload().then(() => true, () => false);
-  }
-  retryButton.hidden = true;
   loading.hidden = true;
   await window.SkumicScores.identify({ festivalStart: true });
   // Use the existing artist choice to activate audio instead of a separate start button.
