@@ -51,8 +51,8 @@ export function serveRankedFighters(req, res, pathname) {
           '<link rel="stylesheet" href="/skumic/scores/client.css?v=hall-of-fame-1">' +
           '<script src="/skumic/scores/client.js?v=hall-of-champs-1"></script>' +
           '<script defer src="/skumic/scores/fighters.js?v=arcade1"></script>' +
-          '<link rel="stylesheet" href="/skumic/games/fighter-landscape.css?v=fighter-joystick-1">' +
-          '<script type="module" src="/skumic/games/fighter-touch.js?v=fighter-joystick-1"></script>';
+          '<link rel="stylesheet" href="/skumic/games/fighter-landscape.css?v=fighter-input-2">' +
+          '<script type="module" src="/skumic/games/fighter-touch.js?v=fighter-input-2"></script>';
         source = source
           .replace('</head>', scores + '</head>')
           .replace('<html lang="nl">', '<html lang="nl" class="fighters-page">')
