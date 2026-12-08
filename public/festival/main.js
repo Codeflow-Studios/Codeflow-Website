@@ -970,6 +970,7 @@ async function start() {
     positionCabinControls();
     wheelDialog.showModal();
     wheelDialog.append(questNotice);
+    quests.discover('digital');
   }
 
   function animate(now) {
