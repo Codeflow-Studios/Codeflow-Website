@@ -3,6 +3,8 @@ import { prepareSoundEffects } from './sound-effects.js';
 const crowdFile = 'crowd-loop.mp3?v=december-crowd-1';
 const magicFile = 'magic.wav';
 const clipCount = 7;
+const loadTimeout = 45000;
+const unlockTimeout = 4000;
 // Real recordings edited by TinyWorlds, released under CC0 on OpenGameArt.
 const footstepFiles = {
   ground: ['leaves01', 'leaves02', 'mud02'],
@@ -27,13 +29,23 @@ export function createFestivalAudio() {
 
   function load(file) {
     if (!buffers.has(file)) {
-      const buffer = fetch(new URL(`./audio/${file}`, import.meta.url)).then(response => {
-        if (!response.ok) throw new Error(`Festival audio: ${response.status}`);
-        return response.arrayBuffer();
-      }).then(data => context.decodeAudioData(data)).catch(error => {
+      const controller = new AbortController();
+      let timer;
+      const buffer = Promise.race([
+        fetch(new URL(`./audio/${file}`, import.meta.url), { signal: controller.signal }).then(response => {
+          if (!response.ok) throw new Error(`Festival audio: ${response.status}`);
+          return response.arrayBuffer();
+        }).then(data => context.decodeAudioData(data)),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            reject(new Error(`Festival audio timed out: ${file}`));
+          }, loadTimeout);
+        }),
+      ]).catch(error => {
         buffers.delete(file);
         throw error;
-      });
+      }).finally(() => clearTimeout(timer));
       buffers.set(file, buffer);
     }
     return buffers.get(file);
@@ -70,10 +82,20 @@ export function createFestivalAudio() {
     finally { loadingCrowd = false; }
   }
 
-  function wake() {
-    if (context.state === 'running') return Promise.resolve(true);
-    // A previous resume can remain pending until iOS receives a trusted gesture.
-    return context.resume().then(() => true, () => false);
+  async function wake() {
+    if (!context || context.state === 'closed') return false;
+    if (context.state === 'running') return true;
+    let timer;
+    try {
+      // Call resume immediately in the trusted gesture; Safari can leave it pending.
+      return await Promise.race([
+        context.resume().then(() => context.state === 'running', () => false),
+        new Promise(resolve => {
+          timer = setTimeout(() => resolve(context.state === 'running'), unlockTimeout);
+        }),
+      ]);
+    } catch { return false; }
+    finally { clearTimeout(timer); }
   }
 
   function updatePlayback() {
@@ -90,17 +112,28 @@ export function createFestivalAudio() {
 
   function initialize() {
     if (context || !AudioContext) return;
-    context = new AudioContext();
-    output = context.createGain();
-    output.gain.value = 0;
-    output.connect(context.destination);
-    ambience = context.createGain();
-    ambience.gain.value = .24;
-    ambience.connect(output);
-    drinks = context.createGain();
-    drinks.gain.value = .60;
-    drinks.connect(output);
-    effects = prepareSoundEffects(context);
+    const candidate = new AudioContext();
+    try {
+      const master = candidate.createGain();
+      master.gain.value = 0;
+      master.connect(candidate.destination);
+      const crowdBus = candidate.createGain();
+      crowdBus.gain.value = .24;
+      crowdBus.connect(master);
+      const drinkBus = candidate.createGain();
+      drinkBus.gain.value = .60;
+      drinkBus.connect(master);
+      const preparedEffects = prepareSoundEffects(candidate);
+      context = candidate;
+      output = master;
+      ambience = crowdBus;
+      drinks = drinkBus;
+      effects = preparedEffects;
+    } catch (error) {
+      // A retry must build a complete graph, never reuse a partial initialization.
+      try { void candidate.close().catch(() => {}); } catch { /* Preserve the original failure. */ }
+      throw error;
+    }
   }
 
   async function unlock() {
@@ -119,7 +152,7 @@ export function createFestivalAudio() {
   function preload() {
     if (!preparation) preparation = (async () => {
       initialize();
-      if (!context) return;
+      if (!context) throw new Error('Festival audio is unavailable');
       await Promise.all([
         load(crowdFile), load(magicFile),
         ...Array.from(discoveryFiles.values(), load),
@@ -132,7 +165,8 @@ export function createFestivalAudio() {
   }
 
   for (const event of ['click', 'pointerup', 'touchend', 'keydown']) {
-    addEventListener(event, () => { if (active) void unlock(); }, { capture: true, passive: true });
+    // Startup prompts can outlast an iOS interruption after the first audio unlock.
+    addEventListener(event, () => { if (active || unlocked) void unlock(); }, { capture: true, passive: true });
   }
 
   function playEffect(name, level = 1, speed = 1, buffer = effects?.[name], when = 0) {
@@ -178,8 +212,7 @@ export function createFestivalAudio() {
   async function playDrink() { /* Drink audio intentionally disabled. */ }
 
   async function playMagic() {
-    await unlock();
-    if (!context || !unlocked) throw new Error('Festival audio is unavailable');
+    if (!await unlock()) throw new Error('Festival audio is unavailable');
     const buffer = await load(magicFile);
     if (!active) throw new Error('The festival is paused');
     const volume = context.createGain();

@@ -26,7 +26,7 @@
         "/festival/construction-fence.js": "/festival/construction-fence.js?v=festival-fences-arcade-1",
         "/festival/dealer-model.js": "/festival/dealer-model.js?v=camping-dealer-1",
         "/festival/crowd-models.js": "/festival/crowd-models.js?v=festival-lawns-1",
-        "/festival/festival-audio.js": "/festival/festival-audio.js?v=quest-discovery-audio-2",
+        "/festival/festival-audio.js": "/festival/festival-audio.js?v=mobile-audio-ready-1",
         "/festival/flat-world.js": "/festival/flat-world.js?v=festival-release-1",
         "/festival/forest.js": "/festival/forest.js?v=festival-clear-roads-1",
         "/festival/gauthier-outfit.js": "/festival/gauthier-outfit.js?v=festival-security-1",
@@ -168,7 +168,7 @@
     <div id="notice" class="notice" aria-live="polite" hidden></div>
     <div id="loading" class="loading">
       <p role="status">Festivalterrein en geluid laden…</p>
-      <button id="festival-start" class="play-button" type="button" hidden>Start festival</button>
+      <button id="festival-retry" class="play-button" type="button" hidden>Geluid opnieuw laden</button>
     </div>
     <noscript><p class="loading">Zet JavaScript aan om het festivalterrein te spelen.</p></noscript>
   </main>
@@ -188,6 +188,7 @@
         <strong>Matar</strong>
       </button>
     </div>
+    <p id="artist-audio-status" role="status" aria-live="polite" hidden></p>
   </dialog>
   <p id="quest-notice" class="quest-notice" role="status" aria-live="polite" hidden></p>
 
@@ -218,6 +219,6 @@
   <dialog id="ejection-dialog" aria-labelledby="ejection-text">
     <p id="ejection-text">BUITENGESMETEN!</p>
   </dialog>
-  <script type="module" src="/festival/main.js?v=festival-audio-startup-4"></script>
+  <script type="module" src="/festival/main.js?v=mobile-audio-ready-1"></script>
 </body>
 </html>

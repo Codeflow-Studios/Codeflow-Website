@@ -81,6 +81,10 @@ let pourAt = Infinity, pour;
 let drunkSince = 0;
 let drunkUntil = 0;
 const artistDialog = $('artist-dialog');
+const artistButtons = artistDialog.querySelectorAll('[data-artist]');
+const artistAudioStatus = $('artist-audio-status');
+let choosingArtist = false;
+let resolveInitialArtist = null;
 const artistNames = { gauthier: 'Gauthier', matar: 'Matar' };
 const artistKey = 'skumic.festival.artist';
 let preferredArtist = null;
@@ -219,7 +223,8 @@ function showArtistPicker() {
   rig?.releaseLook();
   clearInput();
   player.speed = 0;
-  $('cancel-artist').hidden = !player.artist;
+  $('cancel-artist').hidden = starting || !player.artist;
+  artistAudioStatus.hidden = true;
   artistDialog.showModal();
   artistDialog.querySelector(`[data-artist="${player.artist || 'gauthier'}"]`).focus({ preventScroll: true });
 }
@@ -234,17 +239,37 @@ function showArtistName() {
   }
 }
 
-for (const button of artistDialog.querySelectorAll('[data-artist]')) {
-  button.addEventListener('click', () => {
-    player.artist = button.dataset.artist;
-    try { localStorage.setItem(artistKey, player.artist); } catch { /* The selection works for this visit. */ }
-    showArtistName();
-    artistDialog.close();
+for (const button of artistButtons) {
+  button.addEventListener('click', async () => {
+    if (choosingArtist) return;
+    choosingArtist = true;
+    try {
+      if (starting) {
+        for (const choice of artistButtons) choice.disabled = true;
+        artistAudioStatus.textContent = 'Geluid activeren…';
+        artistAudioStatus.hidden = false;
+        // The artist choice supplies the trusted tap required by mobile browsers.
+        const ready = await audio.unlock();
+        if (!ready || audio.context?.state !== 'running') {
+          artistAudioStatus.textContent = 'Tik nogmaals op je artiest om het geluid aan te zetten.';
+          return;
+        }
+      }
+      player.artist = button.dataset.artist;
+      try { localStorage.setItem(artistKey, player.artist); } catch { /* The selection works for this visit. */ }
+      showArtistName();
+      artistDialog.close();
+      resolveInitialArtist?.();
+      resolveInitialArtist = null;
+    } finally {
+      choosingArtist = false;
+      for (const choice of artistButtons) choice.disabled = false;
+    }
   });
 }
 $('change-artist').addEventListener('click', showArtistPicker);
 $('cancel-artist').addEventListener('click', () => artistDialog.close());
-artistDialog.addEventListener('cancel', event => { if (!player.artist) event.preventDefault(); });
+artistDialog.addEventListener('cancel', event => { if (starting || !player.artist) event.preventDefault(); });
 artistDialog.addEventListener('close', () => worldElement.focus({ preventScroll: true }));
 
 function updateStick(event) {
@@ -857,7 +882,8 @@ function positionSigns(world) {
 }
 
 async function start() {
-  const preloadedAudio = audio.preload();
+  // Handle an early audio failure while the world is still being prepared.
+  const preloadedAudio = audio.preload().then(() => true, () => false);
   await Promise.all([
     document.fonts.load('400 24px "Press Start 2P"'),
     document.fonts.load('700 24px "Pixelify Sans"'),
@@ -1033,26 +1059,28 @@ async function start() {
   drawStartup();
   const loading = $('loading');
   loading.classList.add('loading-ready');
-  await preloadedAudio;
-  const startButton = $('festival-start');
-  loading.querySelector('p').hidden = true;
-  startButton.hidden = false;
-  startButton.focus({ preventScroll: true });
-  await new Promise(resolve => {
-    const begin = async () => {
-      if (await audio.unlock()) {
-        startButton.removeEventListener('click', begin);
-        resolve();
-      } else {
-        startButton.textContent = 'Probeer audio opnieuw';
-      }
-    };
-    startButton.addEventListener('click', begin);
-  });
+  const audioMessage = loading.querySelector('p');
+  const retryButton = $('festival-retry');
+  audioMessage.textContent = 'Geluiden laden…';
+  let audioReady = await preloadedAudio;
+  while (!audioReady) {
+    audioMessage.textContent = 'Niet alle geluiden konden laden. Probeer opnieuw.';
+    retryButton.hidden = false;
+    retryButton.disabled = false;
+    retryButton.focus({ preventScroll: true });
+    await new Promise(resolve => retryButton.addEventListener('click', resolve, { once: true }));
+    retryButton.disabled = true;
+    audioMessage.textContent = 'Geluiden laden…';
+    audioReady = await audio.preload().then(() => true, () => false);
+  }
+  retryButton.hidden = true;
   loading.hidden = true;
   await window.SkumicScores.identify({ festivalStart: true });
-  if (player.artist) showArtistName();
-  else showArtistPicker();
+  // Use the existing artist choice to activate audio instead of a separate start button.
+  await new Promise(resolve => {
+    resolveInitialArtist = resolve;
+    showArtistPicker();
+  });
   quests.syncBonus();
   starting = false;
   requestAnimationFrame(animate);
