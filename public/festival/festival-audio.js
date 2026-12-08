@@ -106,27 +106,28 @@ export function createFestivalAudio() {
   async function unlock() {
     try {
       initialize();
-      if (!context) return;
+      if (!context) return false;
       if (await wake()) {
         unlocked = true;
         updatePlayback();
+        return true;
       }
-    } catch { /* Audio availability depends on the browser. */ }
+      return false;
+    } catch { return false; }
   }
 
   function preload() {
     if (!preparation) preparation = (async () => {
       initialize();
       if (!context) return;
-      await Promise.allSettled([
+      await Promise.all([
         load(crowdFile), load(magicFile),
         ...Array.from(discoveryFiles.values(), load),
         ...Object.values(footstepFiles).flat().map(async variant => {
           footstepSounds.set(variant, await load(`footstep-${variant}.mp3`));
         }),
-        ...Array.from({ length: clipCount }, (_, index) => load(`drink-${index + 1}.mp3`)),
       ]);
-    })().catch(() => {});
+    })().catch(error => { preparation = undefined; throw error; });
     return preparation;
   }
 
@@ -135,6 +136,7 @@ export function createFestivalAudio() {
   }
 
   function playEffect(name, level = 1, speed = 1, buffer = effects?.[name], when = 0) {
+    if (name === 'pour' || name === 'sip') return;
     if (!buffer || context.state !== 'running' || !active) return;
     const gainNode = context.createGain();
     gainNode.gain.value = level * (magic ? .4 : 1);
@@ -164,7 +166,7 @@ export function createFestivalAudio() {
     const sequence = footstepFiles[wood ? 'wood' : 'ground'];
     const index = footVariant++ % sequence.length;
     const sample = footstepSounds.get(sequence[index]) ?? effects?.[wood ? 'wood' : 'grass'][style][index];
-    if (sample) playEffect(null, [.28, .40, .52, .66][style], .93 + style * .055 + Math.random() * .08, sample);
+    if (sample) playEffect(null, .60, .93 + style * .055 + Math.random() * .08, sample);
   }
 
   function setActive(value) {
@@ -173,33 +175,7 @@ export function createFestivalAudio() {
     if (unlocked) updatePlayback();
   }
 
-  async function playDrink() {
-    const number = nextDrink;
-    const request = ++drinkRequest;
-    nextDrink = nextDrink % clipCount + 1;
-    if (!context) return;
-    try {
-      const buffer = await load(`drink-${number}.mp3`);
-      if (!active || request !== drinkRequest) return;
-      const now = context.currentTime;
-      if (drink) {
-        gain(drink.volume, 0, .02);
-        drink.node.stop(now + .10);
-      }
-      const volume = context.createGain();
-      volume.gain.value = 0;
-      volume.connect(drinks);
-      gain(volume, 1, .013);
-      const node = source(buffer, volume);
-      drink = { node, volume };
-      node.onended = () => {
-        node.disconnect();
-        volume.disconnect();
-        if (drink?.node === node) drink = null;
-      };
-      node.start();
-    } catch { /* Keep the drink result even when a clip fails to load. */ }
-  }
+  async function playDrink() { /* Drink audio intentionally disabled. */ }
 
   async function playMagic() {
     await unlock();

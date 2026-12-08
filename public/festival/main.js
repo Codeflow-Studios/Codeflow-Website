@@ -1038,11 +1038,17 @@ async function start() {
   loading.querySelector('p').hidden = true;
   startButton.hidden = false;
   startButton.focus({ preventScroll: true });
-  await new Promise(resolve => startButton.addEventListener('click', () => {
-    // Resume inside this trusted gesture, including for Safari on iOS.
-    void audio.unlock();
-    resolve();
-  }, { once: true }));
+  await new Promise(resolve => {
+    const begin = async () => {
+      if (await audio.unlock()) {
+        startButton.removeEventListener('click', begin);
+        resolve();
+      } else {
+        startButton.textContent = 'Probeer audio opnieuw';
+      }
+    };
+    startButton.addEventListener('click', begin);
+  });
   loading.hidden = true;
   await window.SkumicScores.identify({ festivalStart: true });
   if (player.artist) showArtistName();
