@@ -1,0 +1,18 @@
+After-drink audio assets
+
+Source: seven user-provided files, drinken sfx 1.wav through drinken sfx 7.wav.
+The output numbers preserve the requested playback order. Full clips are retained;
+no trimming, looping, fade processing, loudness normalization or per-clip gain was added.
+Encoding: libmp3lame, 128 kbit/s CBR stereo, original 48000 Hz sample rate.
+Gapless duration metadata is retained; decoded durations match the original full clips.
+One gain for all clips: 1.000000000000 (0.000000 dB).
+No gain adjustment was needed; the encoded clips do not clip.
+
+Sources and corresponding outputs:
+drinken sfx 1.wav -> drink-after-01.mp3; full duration 6.100000 s; source SHA-256 cc7b650f53d233bbb565cd3dcc8c4d67c96ec18ffbe12d9656e74ba9392158c9
+drinken sfx 2.wav -> drink-after-02.mp3; full duration 5.940000 s; source SHA-256 31dda6c957abc3406c1c717b0c0deb21880ee5a8d4b51cdbc38912a0a9303feb
+drinken sfx 3.wav -> drink-after-03.mp3; full duration 2.700000 s; source SHA-256 eb3a19d3752fca45bfe85973a79b5ac7ad86fd50982120a3e46925beb22cbdd7
+drinken sfx 4.wav -> drink-after-04.mp3; full duration 1.960000 s; source SHA-256 a1fb438a3798c129ce2d209fa11bdb89e456fbf2e1f25eadcdb1f7c36ad00fdb
+drinken sfx 5.wav -> drink-after-05.mp3; full duration 2.960000 s; source SHA-256 1b507b23ff48fe624ec66eef64375b8ab048eb4972b5a479aef829c6396e1f61
+drinken sfx 6.wav -> drink-after-06.mp3; full duration 2.760000 s; source SHA-256 00470c3b6cffca12e0b2040ab4902c4213fefe56d45b173044704d560938f6d9
+drinken sfx 7.wav -> drink-after-07.mp3; full duration 5.900000 s; source SHA-256 e4e47bc53f877a6dc14e8d09f0408f27b3ec65d6a4251807f2c40579ebb83f27

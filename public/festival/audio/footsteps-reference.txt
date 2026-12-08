@@ -1,0 +1,21 @@
+Footstep reference assets
+
+User-provided source: FootstepsCement_BW.7572.wav
+Source SHA-256: ed07b0e88c63780abf08049df5c5d683fe18fe92ffbea929b8abfb96d737fcc7
+Source format: stereo PCM 24-bit little-endian, 96000 Hz, 5.968 seconds.
+
+Processing: average stereo channels to mono; resample 96000 Hz to 24000 Hz
+with scipy.signal.resample_poly (1:4, Kaiser window beta 8.6).
+One gain for all clips: 5.525286740 (14.847096 dB), based on
+the complete resampled mono source peak 0.128128334, targeting -3 dBFS.
+No per-clip normalization. Each cut keeps 8 ms before the detected impact onset.
+Apply a 1 ms linear fade-in and 12 ms linear fade-out; encode mono PCM 16-bit WAV.
+Playback gain is applied separately by the game.
+
+Cuts (start and duration in source timeline seconds):
+footstep-cement01.wav: start=0.627000, duration=0.250000, onset=8 ms
+footstep-cement02.wav: start=1.229000, duration=0.250000, onset=8 ms
+footstep-cement03.wav: start=1.876000, duration=0.250000, onset=8 ms
+footstep-cement04.wav: start=2.472000, duration=0.250000, onset=8 ms
+footstep-cement05.wav: start=3.687000, duration=0.250000, onset=8 ms
+footstep-cement06.wav: start=4.235000, duration=0.250000, onset=8 ms

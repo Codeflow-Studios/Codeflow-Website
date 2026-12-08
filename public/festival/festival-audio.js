@@ -5,10 +5,10 @@ const magicFile = 'magic.wav';
 const clipCount = 7;
 const loadTimeout = 45000;
 const unlockTimeout = 4000;
-// Real recordings edited by TinyWorlds, released under CC0 on OpenGameArt.
+// Individual steps cut from the supplied FootstepsCement_BW.7572.wav reference.
 const footstepFiles = {
-  ground: ['leaves01', 'leaves02', 'mud02'],
-  wood: ['wood01', 'wood02', 'wood03'],
+  ground: ['cement01', 'cement02', 'cement03'],
+  wood: ['cement04', 'cement05', 'cement06'],
 };
 const discoveryFiles = new Map([
   ['tour', 'discovery-tour.mp3'],
@@ -26,6 +26,7 @@ export function createFestivalAudio() {
   let preparation;
   let footVariant = 0;
   const footstepSounds = new Map();
+  const drinkSounds = [];
 
   function load(file) {
     if (!buffers.has(file)) {
@@ -157,7 +158,10 @@ export function createFestivalAudio() {
         load(crowdFile), load(magicFile),
         ...Array.from(discoveryFiles.values(), load),
         ...Object.values(footstepFiles).flat().map(async variant => {
-          footstepSounds.set(variant, await load(`footstep-${variant}.mp3`));
+          footstepSounds.set(variant, await load(`footstep-${variant}.wav`));
+        }),
+        ...Array.from({ length: clipCount }, async (_, index) => {
+          drinkSounds[index] = await load(`drink-after-${String(index + 1).padStart(2, '0')}.mp3`);
         }),
       ]);
     })().catch(error => { preparation = undefined; throw error; });
@@ -209,7 +213,31 @@ export function createFestivalAudio() {
     if (unlocked) updatePlayback();
   }
 
-  async function playDrink() { /* Drink audio intentionally disabled. */ }
+  async function playDrink() {
+    const buffer = drinkSounds[nextDrink - 1];
+    const request = ++drinkRequest;
+    nextDrink = nextDrink % clipCount + 1;
+    if (!buffer || !context) return;
+    if (context.state !== 'running' && !await unlock()) return;
+    if (!active || request !== drinkRequest) return;
+    const now = context.currentTime;
+    if (drink) {
+      gain(drink.volume, 0, .01);
+      drink.node.stop(now + .06);
+    }
+    const volume = context.createGain();
+    volume.gain.value = 0;
+    volume.connect(drinks);
+    gain(volume, 1, .013);
+    const node = source(buffer, volume);
+    drink = { node, volume };
+    node.onended = () => {
+      node.disconnect();
+      volume.disconnect();
+      if (drink?.node === node) drink = null;
+    };
+    node.start(now);
+  }
 
   async function playMagic() {
     if (!await unlock()) throw new Error('Festival audio is unavailable');
